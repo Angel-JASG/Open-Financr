@@ -1,0 +1,313 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String       @id @default(cuid())
+  name           String?
+  email          String       @unique
+  password       String
+  image          String?
+  activeOrgId    String
+  activeOrg      Organization @relation("ActiveOrg", fields: [activeOrgId], references: [id])
+  memberships    Membership[]
+  sessions       Session[]
+  recoveryCode   RecoveryCode?
+  notifications  Notification[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  role           String       @default("owner")
+  joinedAt       DateTime     @default(now())
+  @@unique([userId, organizationId])
+}
+
+model Organization {
+  id              String         @id @default(cuid())
+  name            String
+  type            String         @default("personal")
+  currency        String         @default("MXN")
+  fiscalYearStart Int            @default(1)
+  emergencyFundMonths Int        @default(3)
+  riskProfile     String?        // conservative | moderate | aggressive
+  activeUsers     User[]         @relation("ActiveOrg")
+  members         Membership[]
+  accounts        Account[]
+  categories      Category[]
+  transactions    Transaction[]
+  projects        Project[]
+  taxTemplates    TaxTemplate[]
+  budgets         Budget[]
+  goals           Goal[]
+  notes           Note[]
+  tasks           Task[]
+  events          Event[]
+  cryptoHoldings  CryptoHolding[]
+  clients         Client[]
+  invitations     Invitation[]
+  invoices        Invoice[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Account {
+  id             String        @id @default(cuid())
+  name           String
+  type           String
+  balance        Decimal       @default(0)
+  currency       String        @default("MXN")
+  debtType       String?       // productive | consumption (only for credit accounts)
+  isActive       Boolean       @default(true)
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  transactions   Transaction[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Category {
+  id             String        @id @default(cuid())
+  name           String
+  type           String
+  color          String        @default("#6b7280")
+  icon           String        @default("circle")
+  parentId       String?
+  parent         Category?     @relation("CategoryTree", fields: [parentId], references: [id])
+  children       Category[]    @relation("CategoryTree")
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  transactions   Transaction[]
+  budgets        Budget[]
+  events         Event[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Transaction {
+  id                String        @id @default(cuid())
+  type              String
+  amount            Decimal
+  description       String?
+  date              DateTime      @default(now())
+  accountId         String
+  account           Account       @relation(fields: [accountId], references: [id])
+  categoryId        String?
+  category          Category?     @relation(fields: [categoryId], references: [id])
+  projectId         String?
+  project           Project?      @relation(fields: [projectId], references: [id])
+  organizationId    String
+  organization      Organization  @relation(fields: [organizationId], references: [id])
+  tags              String[]      @default([])
+  isRecurring       Boolean       @default(false)
+  recurringFrequency String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  name           String
+  description    String?
+  budget         Decimal       @default(0)
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  transactions   Transaction[]
+  tasks          Task[]
+  notes          Note[]
+  events         Event[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model TaxTemplate {
+  id             String        @id @default(cuid())
+  name           String
+  country        String        @default("MX")
+  config         Json
+  isDefault      Boolean       @default(false)
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Budget {
+  id             String        @id @default(cuid())
+  amount         Decimal
+  month          Int
+  year           Int
+  categoryId     String?
+  category       Category?     @relation(fields: [categoryId], references: [id])
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Goal {
+  id             String        @id @default(cuid())
+  name           String
+  targetAmount   Decimal
+  currentAmount  Decimal       @default(0)
+  deadline       DateTime?
+  type           String        @default("savings")
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Note {
+  id             String       @id @default(cuid())
+  title          String
+  content        String       @default("")
+  color          String       @default("#fef3c7")
+  position       Int          @default(0)
+  noteX          Float        @default(0)
+  noteY          Float        @default(0)
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Task {
+  id             String        @id @default(cuid())
+  title          String
+  description    String?
+  status         String        @default("todo")
+  priority       String        @default("medium")
+  dueDate        DateTime?
+  projectId      String?
+  project        Project?      @relation(fields: [projectId], references: [id])
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Event {
+  id             String       @id @default(cuid())
+  title          String
+  description    String?
+  date           DateTime
+  endDate        DateTime?
+  type           String       @default("bill")
+  amount         Decimal?
+  isRecurring    Boolean      @default(false)
+  recurringType  String?
+  categoryId     String?
+  category       Category?    @relation(fields: [categoryId], references: [id])
+  status         String       @default("pending")
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model CryptoHolding {
+  id             String       @id @default(cuid())
+  symbol         String
+  name           String
+  amount         Decimal
+  purchasePrice  Decimal
+  purchaseCurrency String     @default("USD")
+  notes          String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model RecoveryCode {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  code      String
+  createdAt DateTime @default(now())
+  @@unique([userId])
+}
+
+model Invitation {
+  id             String       @id @default(cuid())
+  email          String
+  token          String       @unique
+  role           String       @default("member")
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+}
+
+model Client {
+  id             String       @id @default(cuid())
+  name           String
+  rfc            String?
+  email          String?
+  phone          String?
+  address        String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  invoices       Invoice[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  folio          String       @unique
+  type           String       @default("income") // income | expense
+  clientId       String?
+  client         Client?      @relation(fields: [clientId], references: [id])
+  clientName     String
+  clientRfc      String?
+  concept        String
+  subtotal       Decimal
+  iva            Decimal      @default(0)
+  total          Decimal
+  status         String       @default("pending") // pending | paid | cancelled
+  issuedAt       DateTime     @default(now())
+  dueAt          DateTime?
+  xmlContent     String?      // CFDI XML
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String   @default("info") // info | warning | success
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
