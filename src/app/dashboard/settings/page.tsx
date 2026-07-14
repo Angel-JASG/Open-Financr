@@ -18,12 +18,18 @@ export default async function SettingsPage() {
     include: { user: { select: { id: true, name: true, email: true, image: true } } },
   })
 
+  const invitations = await prisma.invitation.findMany({
+    where: { organizationId: user.activeOrgId, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
+  })
+
   return (
     <SettingsContent
       user={{ id: user.id, name: user.name || "", email: user.email, image: user.image }}
       org={user.activeOrg}
       members={serialize(members) as any}
       hasRecoveryCode={!!user.recoveryCode}
+      invitations={serialize(invitations) as any}
     />
   )
 }

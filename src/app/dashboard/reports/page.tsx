@@ -3,11 +3,13 @@
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatCurrency } from "@/lib/utils"
 import { FileText, TrendingUp, TrendingDown, Download } from "lucide-react"
 import { toast } from "sonner"
 import jsPDF from "jspdf"
 import "jspdf-autotable"
+import { IncomeReportTab } from "@/components/reports/income-report"
 
 export default function ReportsPage() {
   const [data, setData] = useState({ income: 0, expense: 0, accounts: [] as any[], categories: [] as any[], transactions: [] as any[] })
@@ -125,24 +127,37 @@ export default function ReportsPage() {
         </Card>
       </div>
 
-      {data.accounts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Resumen de cuentas</CardTitle>
-            <CardDescription>{data.accounts.length} cuentas activas</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {data.accounts.map((a: any) => (
-                <div key={a.id} className="flex justify-between items-center border-b pb-2 last:border-0">
-                  <span className="text-sm">{a.name} <span className="text-xs text-muted-foreground capitalize">({a.type})</span></span>
-                  <span className={`text-sm font-semibold ${Number(a.balance) >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatCurrency(Number(a.balance))}</span>
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">General</TabsTrigger>
+          <TabsTrigger value="income">Ingresos</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-6 mt-6">
+          {data.accounts.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Resumen de cuentas</CardTitle>
+                <CardDescription>{data.accounts.length} cuentas activas</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {data.accounts.map((a: any) => (
+                    <div key={a.id} className="flex justify-between items-center border-b pb-2 last:border-0">
+                      <span className="text-sm">{a.name} <span className="text-xs text-muted-foreground capitalize">({a.type})</span></span>
+                      <span className={`text-sm font-semibold ${Number(a.balance) >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatCurrency(Number(a.balance))}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="income" className="mt-6">
+          <IncomeReportTab />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

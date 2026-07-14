@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 
 interface Props {
@@ -16,9 +15,10 @@ interface Props {
   org: { id: string; name: string; type: string; currency: string; emergencyFundMonths: number; riskProfile: string | null }
   members: { id: string; role: string; user: { id: string; name: string; email: string; image: string | null } }[]
   hasRecoveryCode: boolean
+  invitations: { id: string; email: string; role: string; token: string; expiresAt: string }[]
 }
 
-export function SettingsContent({ user, org, members, hasRecoveryCode }: Props) {
+export function SettingsContent({ user, org, members, hasRecoveryCode, invitations }: Props) {
   const router = useRouter()
   const [name, setName] = useState(user.name)
   const [imageUrl, setImageUrl] = useState(user.image || "")
@@ -26,6 +26,10 @@ export function SettingsContent({ user, org, members, hasRecoveryCode }: Props) 
   const [saving, setSaving] = useState(false)
   const [recoveryCode, setRecoveryCode] = useState("")
   const [showNewCode, setShowNewCode] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState("")
+  const [inviteRole, setInviteRole] = useState("member")
+  const [inviting, setInviting] = useState(false)
+  const [pendingInvites, setPendingInvites] = useState(invitations)
   const initials = user.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
 
   async function saveProfile() { setSaving(true); await fetch("/api/user/profile", { method: "PUT", body: JSON.stringify({ name, image: imageUrl || null }), headers: { "Content-Type": "application/json" } }); setSaving(false); toast.success("Perfil actualizado"); router.refresh() }
@@ -45,6 +49,40 @@ export function SettingsContent({ user, org, members, hasRecoveryCode }: Props) 
   async function removeMember(memberId: string) {
     await fetch(`/api/organizations/${org.id}/members?id=${memberId}`, { method: "DELETE" })
     toast.success("Miembro removido"); router.refresh()
+  }
+
+  async function sendInvite(e: React.FormEvent) {
+    e.preventDefault()
+    if (!inviteEmail) return
+    setInviting(true)
+    const res = await fetch(`/api/organizations/${org.id}/invite`, {
+      method: "POST",
+      body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+      headers: { "Content-Type": "application/json" },
+    })
+    setInviting(false)
+    if (res.ok) {
+      toast.success("Invitación creada")
+      setInviteEmail("")
+      const updated = await fetch(`/api/organizations/${org.id}/invite`).then((r) => r.json())
+      setPendingInvites(updated)
+    } else {
+      toast.error("Error al crear invitación")
+    }
+  }
+
+  async function cancelInvite(id: string) {
+    const res = await fetch(`/api/invitations/${id}`, { method: "DELETE" })
+    if (res.ok) {
+      toast.success("Invitación cancelada")
+      setPendingInvites((p) => p.filter((i) => i.id !== id))
+    } else toast.error("Error")
+  }
+
+  function copyLink(token: string) {
+    const url = `${window.location.origin}/invite/${token}`
+    navigator.clipboard.writeText(url)
+    toast.success("Link copiado")
   }
 
   return (
@@ -139,7 +177,33 @@ export function SettingsContent({ user, org, members, hasRecoveryCode }: Props) 
                 </div>
               </div>
             ))}
-            <p className="text-xs text-muted-foreground">Para invitar miembros, comparte el ID de la organización: <code className="bg-muted px-1 rounded">{org.id}</code></p>
+
+            <form onSubmit={sendInvite} className="flex gap-2 pt-2">
+              <Input placeholder="email@ejemplo.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} type="email" className="flex-1" />
+              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className="h-9 rounded border border-input bg-background px-2 text-sm">
+                <option value="member">Miembro</option>
+                <option value="admin">Admin</option>
+              </select>
+              <Button type="submit" disabled={inviting}>{inviting ? "..." : "Invitar"}</Button>
+            </form>
+
+            {pendingInvites.length > 0 && (
+              <div className="pt-2 space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">Invitaciones pendientes</p>
+                {pendingInvites.map((inv) => (
+                  <div key={inv.id} className="flex items-center justify-between rounded-md bg-muted px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium truncate">{inv.email}</p>
+                      <p className="text-[10px] text-muted-foreground">Expira: {new Date(inv.expiresAt).toLocaleDateString()}</p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => copyLink(inv.token)}>Copiar link</Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => cancelInvite(inv.id)}><span className="text-red-500 text-xs">✕</span></Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { serialize } from "@/lib/serialize"
+import { formatCurrency } from "@/lib/utils"
 import { StatsCards } from "@/components/dashboard/stats-cards"
 import { FinancialHealthCards } from "@/components/dashboard/financial-health"
 import { OverviewChart } from "@/components/dashboard/overview-chart"
@@ -10,6 +11,8 @@ import { UpcomingPayments } from "@/components/dashboard/upcoming-payments"
 import { ActivityHeatmap } from "@/components/dashboard/activity-heatmap"
 import { SmartTips } from "@/components/dashboard/smart-tips"
 import { NetWorthChart } from "@/components/dashboard/net-worth-chart"
+import { ActiveGoals } from "@/components/dashboard/active-goals"
+import { generateNotifications } from "@/lib/notifications"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -19,7 +22,10 @@ export default async function DashboardPage() {
   const orgId = user.activeOrgId
   const today = new Date()
 
-  const [accounts, transactions, incomeTotal, expenseTotal, upcomingEvents, cryptoHoldings, budgets] = await Promise.all([
+  // Generate real notifications based on current state
+  await generateNotifications(user.id, orgId)
+
+  const [accounts, transactions, incomeTotal, expenseTotal, upcomingEvents, cryptoHoldings, budgets, goals] = await Promise.all([
     prisma.account.findMany({ where: { organizationId: orgId } }),
     prisma.transaction.findMany({ where: { organizationId: orgId }, include: { category: true, account: true }, orderBy: { date: "desc" } }),
     prisma.transaction.aggregate({ where: { organizationId: orgId, type: "income" }, _sum: { amount: true } }),
@@ -27,6 +33,7 @@ export default async function DashboardPage() {
     prisma.event.findMany({ where: { organizationId: orgId, OR: [{ status: "pending" }, { isRecurring: true }] }, orderBy: { date: "asc" }, take: 20 }),
     prisma.cryptoHolding.findMany({ where: { organizationId: orgId } }),
     prisma.budget.findMany({ where: { organizationId: orgId }, include: { category: true } }),
+    prisma.goal.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "desc" }, take: 5 }),
   ])
 
   // Balances
@@ -71,7 +78,7 @@ export default async function DashboardPage() {
     if (t.type === "expense" && t.category) categoryTotals[t.category.name] = (categoryTotals[t.category.name] || 0) + Number(t.amount)
   }
   const chartData = Object.entries(monthlyData).sort((a, b) => a[0].localeCompare(b[0])).map(([m, d]) => ({ month: m, ingresos: d.income, gastos: d.expense }))
-  const netWorthData = Object.entries(monthlyData).sort((a, b) => a[0].localeCompare(b[0])).map(([m, d]) => ({ month: m, balance: d.balance + totalBalance - runningBalance }))
+  const netWorthData = Object.entries(monthlyData).sort((a, b) => a[0].localeCompare(b[0])).map(([m, d]) => ({ month: m, balance: d.balance }))
   const categoryData = Object.entries(categoryTotals).map(([n, v]) => ({ name: n, value: v })).sort((a, b) => b.value - a.value)
 
   // Upcoming & overdue
@@ -104,13 +111,14 @@ export default async function DashboardPage() {
         emergencyFundMonths={emergencyFundMonths} monthlyExpenses={monthlyExpenses}
         emergencyFundTarget={emergencyFundTarget} healthScore={healthScore}
         currency={user.activeOrg.currency} riskProfile={user.activeOrg.riskProfile}
+        liquidAssets={liquidAssets}
       />
 
       <StatsCards balance={totalBalance} income={income} expenses={expenses} currency={user.activeOrg.currency} />
 
       {overdue.length > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-800 px-4 py-3">
-          <span className="text-red-600 font-semibold text-sm">Pagos vencidos: {formatCurrencyMex(totalOverdue)}</span>
+          <span className="text-red-600 font-semibold text-sm">Pagos vencidos: {formatCurrency(totalOverdue, user.activeOrg.currency)}</span>
           <span className="text-red-500 text-xs">{overdue.length} pendientes</span>
         </div>
       )}
@@ -123,6 +131,7 @@ export default async function DashboardPage() {
           <OverviewChart data={chartData} />
         </div>
         <div className="lg:col-span-3 space-y-6">
+          <ActiveGoals goals={goals.map((g) => ({ id: g.id, name: g.name, targetAmount: Number(g.targetAmount), currentAmount: Number(g.currentAmount), type: g.type }))} currency={user.activeOrg.currency} />
           <UpcomingPayments events={serialize(thisWeek) as any} total={totalUpcoming} currency={user.activeOrg.currency} cryptoCount={cryptoHoldings.length} />
           <ExpenseBreakdown data={categoryData} />
           <SmartTips data={{
@@ -140,6 +149,4 @@ export default async function DashboardPage() {
   )
 }
 
-function formatCurrencyMex(n: number) {
-  return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n)
-}
+

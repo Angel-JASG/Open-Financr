@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { signOut, useSession } from "next-auth/react"
 import {
   LayoutDashboard, ArrowLeftRight, Landmark, FolderKanban, BarChart3,
-  Settings, LogOut, ChevronLeft, Menu, LineChart, Tag, StickyNote, Columns3, Calendar, Bitcoin, Target, Shield, Building2, TrendingUp, FileText, Bot,
+  Settings, LogOut, ChevronLeft, Menu, LineChart, Tag, StickyNote, Columns3, Calendar, Bitcoin, Target, TrendingUp, Shield, Goal, Building2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -15,24 +15,36 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { OrgSwitcher } from "@/components/org-switcher"
 import { NotificationBell } from "@/components/notification-bell"
 
-const links = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/transactions", label: "Transacciones", icon: ArrowLeftRight },
-  { href: "/dashboard/accounts", label: "Cuentas", icon: Landmark },
-  { href: "/dashboard/calendar", label: "Calendario", icon: Calendar },
-  { href: "/dashboard/budgets", label: "Presupuestos", icon: Target },
-  { href: "/dashboard/bank", label: "Banco", icon: Building2 },
-  { href: "/dashboard/income-report", label: "Ingresos", icon: TrendingUp },
-  { href: "/dashboard/invoices", label: "Facturación", icon: FileText },
-  { href: "/dashboard/taxes", label: "Impuestos", icon: Shield },
-  { href: "/dashboard/ai-prompt", label: "IA Prompt", icon: Bot },
-  { href: "/dashboard/reports", label: "Reportes", icon: BarChart3 },
-  { href: "/dashboard/simulator", label: "Simulador", icon: LineChart },
-  { href: "/dashboard/crypto", label: "Crypto", icon: Bitcoin },
-  { href: "/dashboard/projects", label: "Proyectos", icon: FolderKanban },
-  { href: "/dashboard/categories", label: "Categorías", icon: Tag },
-  { href: "/dashboard/kanban", label: "Kanban", icon: Columns3 },
-  { href: "/dashboard/notes", label: "Notas", icon: StickyNote },
+const groups = [
+  {
+    label: "Principal",
+    links: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/dashboard/transactions", label: "Transacciones", icon: ArrowLeftRight },
+      { href: "/dashboard/accounts", label: "Cuentas", icon: Landmark },
+      { href: "/dashboard/calendar", label: "Calendario", icon: Calendar },
+    ],
+  },
+  {
+    label: "Planificación",
+    links: [
+      { href: "/dashboard/budgets", label: "Presupuestos", icon: Target },
+      { href: "/dashboard/goals", label: "Metas", icon: Goal },
+      { href: "/dashboard/projects", label: "Proyectos", icon: FolderKanban },
+    ],
+  },
+  {
+    label: "Análisis",
+    links: [
+      { href: "/dashboard/reports", label: "Reportes", icon: BarChart3 },
+      { href: "/dashboard/taxes", label: "Impuestos", icon: Shield },
+      { href: "/dashboard/crypto", label: "Crypto", icon: Bitcoin },
+      { href: "/dashboard/bank", label: "Conexiones", icon: Building2 },
+    ],
+  },
+]
+
+const bottomLinks = [
   { href: "/dashboard/settings", label: "Configuración", icon: Settings },
 ]
 
@@ -49,29 +61,54 @@ function SidebarContent({ pathname, onNavigate }: { pathname: string; onNavigate
         <span className="font-semibold text-lg">Open Financr</span>
       </div>
 
-      <div className="flex-1 px-2 py-2">
-        <nav className="flex flex-col gap-1">
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={onNavigate}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-                pathname === link.href
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              <link.icon className="h-4 w-4" />
-              {link.label}
-            </Link>
+      <div className="flex-1 px-2 py-2 overflow-y-auto">
+        <nav className="flex flex-col gap-4">
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                {group.label}
+              </p>
+              <div className="flex flex-col gap-0.5">
+                {group.links.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={onNavigate}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                      pathname === link.href
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    )}
+                  >
+                    <link.icon className="h-4 w-4" />
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
       </div>
 
-      <div className="border-t p-3">
-        <div className="flex items-center gap-3">
+      <div className="border-t p-3 space-y-1">
+        {bottomLinks.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            onClick={onNavigate}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+              pathname === link.href
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <link.icon className="h-4 w-4" />
+            {link.label}
+          </Link>
+        ))}
+        <div className="flex items-center gap-3 pt-2">
           <Avatar className="h-8 w-8">
             <AvatarImage src={session?.user?.image || ""} />
             <AvatarFallback className="text-xs">{initials}</AvatarFallback>

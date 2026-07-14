@@ -15,6 +15,7 @@ interface Props {
   healthScore: number
   currency: string
   riskProfile: string | null
+  liquidAssets: number
 }
 
 function scoreColor(score: number): string {
@@ -37,9 +38,9 @@ function scoreLabel(score: number): string {
   return "Crítico"
 }
 
-export function FinancialHealthCards({ netWorth, assets, liabilities, emergencyFundMonths, monthlyExpenses, emergencyFundTarget, healthScore, currency, riskProfile }: Props) {
+export function FinancialHealthCards({ netWorth, assets, liabilities, emergencyFundMonths, monthlyExpenses, emergencyFundTarget, healthScore, currency, riskProfile, liquidAssets }: Props) {
   const emergencyFundAmount = monthlyExpenses * emergencyFundTarget
-  const currentEmergencyFund = Math.min(assets, netWorth) // simplified
+  const currentEmergencyFund = liquidAssets
   const emergencyPercent = emergencyFundAmount > 0 ? Math.min(100, (currentEmergencyFund / emergencyFundAmount) * 100) : 0
 
   return (

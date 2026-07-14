@@ -20,36 +20,6 @@ export async function GET(req: Request) {
       })
     }
 
-    if (type === "stocks") {
-      const symbols = searchParams.get("symbols") || "AAPL,MSFT,GOOGL,TSLA,AMZN"
-      const items = symbols.split(",").map((s) => s.trim()).filter(Boolean)
-      const results = await Promise.all(
-        items.map(async (symbol) => {
-          try {
-            const res = await fetch(
-              `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=1mo`,
-              { signal: AbortSignal.timeout(5000) },
-            )
-            if (!res.ok) return { symbol, error: `HTTP ${res.status}` }
-            const data = await res.json()
-            const result = data.chart?.result?.[0]
-            if (!result) return { symbol, error: "No data" }
-            const meta = result.meta
-            return {
-              symbol: meta.symbol,
-              price: meta.regularMarketPrice,
-              change: meta.regularMarketPrice - meta.chartPreviousClose,
-              changePercent: ((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose * 100).toFixed(2),
-              currency: meta.currency,
-            }
-          } catch (e: any) {
-            return { symbol, error: e?.message || "Timeout" }
-          }
-        }),
-      )
-      return NextResponse.json(results)
-    }
-
     if (type === "crypto") {
       const ids = searchParams.get("ids") || "bitcoin,ethereum"
       const res = await fetch(
