@@ -13,9 +13,8 @@ export default function LandingPage() {
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <span className="text-xs font-bold text-primary-foreground">OF</span>
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="Open Financr" className="h-9 w-auto" />
             <span className="font-semibold">Open Financr</span>
           </div>
           <div className="flex items-center gap-3">

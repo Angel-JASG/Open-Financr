@@ -12,6 +12,7 @@ import { toast } from "sonner"
 export default function LoginPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const [show2FA, setShow2FA] = useState(false)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -21,12 +22,18 @@ export default function LoginPage() {
     const res = await signIn("credentials", {
       email: form.get("email"),
       password: form.get("password"),
+      twoFactorCode: form.get("twoFactorCode"),
       redirect: false,
     })
 
     setLoading(false)
 
-    if (res?.error) {
+    if (res?.error === "2fa_required") {
+      setShow2FA(true)
+      toast.info("Ingresa tu código 2FA")
+    } else if (res?.error === "2fa_invalid") {
+      toast.error("Código 2FA incorrecto")
+    } else if (res?.error) {
       toast.error("Credenciales inválidas")
     } else {
       router.push("/dashboard")
@@ -37,8 +44,10 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
       <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Open Financr</CardTitle>
+        <CardHeader className="text-center space-y-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="Open Financr" className="h-14 w-auto mx-auto" />
+          <CardTitle className="text-2xl">Inicia sesión</CardTitle>
           <CardDescription>Ingresa a tu cuenta para continuar</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
@@ -51,6 +60,12 @@ export default function LoginPage() {
               <Label htmlFor="password">Contraseña</Label>
               <Input id="password" name="password" type="password" required />
             </div>
+            {show2FA && (
+              <div className="space-y-2">
+                <Label htmlFor="twoFactorCode">Código 2FA</Label>
+                <Input id="twoFactorCode" name="twoFactorCode" type="text" inputMode="numeric" maxLength={6} placeholder="6 dígitos (Vaultwarden)" autoFocus />
+              </div>
+            )}
           </CardContent>
           <CardFooter className="flex flex-col gap-2">
             <Button type="submit" className="w-full" disabled={loading}>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -124,6 +124,13 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
         </Card>
 
         <Card>
+          <CardHeader><CardTitle>Autenticación de dos factores (2FA)</CardTitle></CardHeader>
+          <CardContent>
+            <TwoFactorCard />
+          </CardContent>
+        </Card>
+
+        <Card>
           <CardHeader><CardTitle>Fondo de emergencia</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2"><Label>Meses de gastos a cubrir</Label>
@@ -207,6 +214,118 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
           </CardContent>
         </Card>
       </div>
+    </div>
+  )
+}
+
+function TwoFactorCard() {
+  const [loading, setLoading] = useState(true)
+  const [enabled, setEnabled] = useState(false)
+  const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string; qrDataUrl: string } | null>(null)
+  const [code, setCode] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    fetch("/api/auth/2fa")
+      .then((r) => r.json())
+      .then((data) => {
+        setEnabled(data.enabled)
+        if (data.setupInProgress) setSetup({ secret: data.secret, otpauthUrl: data.otpauthUrl, qrDataUrl: "" })
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }, [])
+
+  async function call2fa(body: object) {
+    const res = await fetch("/api/auth/2fa", {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json" },
+    })
+    return { ok: res.ok, data: await res.json().catch(() => ({})) }
+  }
+
+  async function startSetup() {
+    setBusy(true)
+    const { ok, data } = await call2fa({ action: "setup" })
+    setBusy(false)
+    if (ok) setSetup(data)
+    else toast.error(data.error || "Error al iniciar 2FA")
+  }
+
+  async function confirmSetup() {
+    setBusy(true)
+    const { ok, data } = await call2fa({ action: "confirm", code })
+    setBusy(false)
+    if (ok) {
+      setEnabled(true)
+      setSetup(null)
+      setCode("")
+      toast.success("2FA activado")
+    } else toast.error(data.error || "Código incorrecto")
+  }
+
+  async function disable() {
+    setBusy(true)
+    const { ok, data } = await call2fa({ action: "disable", code })
+    setBusy(false)
+    if (ok) {
+      setEnabled(false)
+      setCode("")
+      toast.success("2FA desactivado")
+    } else toast.error(data.error || "Código incorrecto")
+  }
+
+  if (loading) return <p className="text-sm text-muted-foreground">Cargando...</p>
+
+  if (enabled) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Badge className="bg-emerald-500">Activado</Badge>
+          <span className="text-sm text-muted-foreground">Usa tu autenticador (Vaultwarden, Google Authenticator, etc.) al iniciar sesión.</span>
+        </div>
+        <div className="flex gap-2">
+          <Input placeholder="Código 6 dígitos" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} inputMode="numeric" />
+          <Button variant="outline" onClick={disable} disabled={busy || code.length !== 6}>Desactivar</Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (setup) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Escanea el código QR con tu autenticador (Vaultwarden, Google Authenticator) o ingresa la clave manualmente.
+        </p>
+        <div className="flex items-center gap-4">
+          {setup.qrDataUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={setup.qrDataUrl} alt="QR 2FA" className="h-32 w-32 rounded-lg bg-white p-1" />
+          )}
+          <div className="flex-1 space-y-2">
+            <Label>Clave manual</Label>
+            <div className="flex gap-2">
+              <Input value={setup.secret} readOnly className="font-mono text-xs" />
+              <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(setup.secret); toast.success("Clave copiada") }}>Copiar</Button>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Input placeholder="Código 6 dígitos para confirmar" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} inputMode="numeric" />
+          <Button onClick={confirmSetup} disabled={busy || code.length !== 6}>{busy ? "..." : "Confirmar y activar"}</Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Protege tu cuenta con un código de un solo uso de tu autenticador. Compatible con Vaultwarden.
+      </p>
+      <Button onClick={startSetup} disabled={busy}>Activar 2FA</Button>
     </div>
   )
 }

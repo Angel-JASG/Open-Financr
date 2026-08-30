@@ -10,6 +10,7 @@ Dashboard moderno con dark mode, multi-organización (personal + empresa), track
 - **TailwindCSS v4** + shadcn/ui (base-ui)
 - **Prisma 7** + PostgreSQL 16
 - **NextAuth.js v5** (credentials + JWT)
+- **2FA TOTP** (RFC 6238 con `node:crypto`, compatible con Vaultwarden / cualquier autenticador)
 - **Recharts** para gráficas interactivas
 - **jsPDF** para exportar facturas y reportes
 - **@dnd-kit** para drag-and-drop (kanban + notas pizarrón)
@@ -39,6 +40,9 @@ docker compose exec app npx tsx prisma/seed.ts
 # http://localhost:3000
 # Login: admin@openfinancr.com / admin123
 ```
+
+> Nota: el contenedor `db` expone PostgreSQL en el puerto **5434** del host para no
+> chocar con otras instancias locales. Ajusta `DATABASE_URL` si usas otro puerto.
 
 ### Desarrollo local
 
@@ -84,7 +88,9 @@ npm run dev
 
 ### 🔐 Seguridad
 - **Auth** — JWT con NextAuth.js v5, credenciales + sesión persistente
+- **2FA (TOTP)** — Autenticación de dos factores compatible con Vaultwarden, Google Authenticator, etc. Configuración en *Configuración → Autenticación de dos factores*
 - **Recuperación** — Código de recuperación (sin email), generado al registrarse
+- **Cifrado** — Secretos (tokens bancarios y 2FA) cifrados con AES-256-GCM (`BANK_ENCRYPTION_KEY`)
 - **Roles** — Owner > Admin > Member, con jerarquía de permisos en API
 
 ## Estructura del proyecto
@@ -92,15 +98,16 @@ npm run dev
 ```
 src/
   app/
-    (auth)/          # login, register, recovery
+    (auth)/          # login, register, recovery, 2FA
     dashboard/       # layout + 19 páginas del dashboard
-    api/             # 20+ API routes (REST)
+    api/             # 20+ API routes (REST), auth/2fa
   components/
     dashboard/       # StatsCards, charts, widgets, tips
     transactions/    # Form, table
     layout/          # Sidebar, header, notification bell
     ui/              # shadcn/ui primitives (button, card, dialog, etc.)
-  lib/               # prisma, auth, authorize, utils, serialize
+  lib/               # prisma, auth, authorize, crypto, totp, utils, serialize
+  proxy.ts           # middleware de Next.js (proxy) para protección de rutas
 prisma/
   schema.prisma      # 20 modelos
   seed.ts            # Datos de prueba realistas
@@ -110,8 +117,10 @@ prisma/
 
 | Variable | Descripción | Default |
 |---|---|---|
-| `DATABASE_URL` | Conexión PostgreSQL | `postgresql://postgres:postgres@localhost:5433/openfinancr` |
+| `DATABASE_URL` | Conexión PostgreSQL | `postgresql://postgres:postgres@localhost:5434/openfinancr` |
 | `AUTH_SECRET` | Secreto para JWT (generar con `openssl rand -base64 32`) | — |
+| `AUTH_TRUST_HOST` | Confiar en el host (necesario si accedes por IP de red) | `true` |
+| `BANK_ENCRYPTION_KEY` | Clave para cifrar secretos (banca + 2FA). Generar con `openssl rand -hex 32` | — |
 | `NEXTAUTH_URL` | URL base de la app | `http://localhost:3000` |
 | `NEXT_PUBLIC_DEMO_MODE` | Habilitar panel demo de banco y datos de prueba | `true` |
 

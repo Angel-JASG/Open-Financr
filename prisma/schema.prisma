@@ -13,6 +13,8 @@ model User {
   email          String       @unique
   password       String
   image          String?
+  twoFactorSecret String?  // encrypted base32 TOTP secret
+  twoFactorEnabled Boolean @default(false)
   activeOrgId    String
   activeOrg      Organization @relation("ActiveOrg", fields: [activeOrgId], references: [id])
   memberships    Membership[]

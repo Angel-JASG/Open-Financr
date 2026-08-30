@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
 
-export async function middleware(request: Request) {
+export async function proxy(request: Request) {
   const token = await getToken({ req: request, secret: process.env.AUTH_SECRET })
   const url = new URL(request.url)
   const isAuthPage = url.pathname.startsWith("/login") || url.pathname.startsWith("/register") || url.pathname.startsWith("/recovery")
   const isDashboard = url.pathname.startsWith("/dashboard")
   const isApi = url.pathname.startsWith("/api")
 
+  const isAuthApi = url.pathname.startsWith("/api/auth")
+
   // Redirect unauthenticated users away from dashboard and api routes
-  if ((isDashboard || isApi) && !token?.sub) {
+  if ((isDashboard || isApi) && !token?.sub && !isAuthApi) {
     if (isApi) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }

@@ -11,6 +11,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: "Open Financr",
   description: "Gestión financiera personal y empresarial",
+  icons: { icon: "/logo.svg" },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
