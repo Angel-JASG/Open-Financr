@@ -136,7 +136,7 @@ Endpoints gratuitos para datos financieros reales (sin API key):
 
 ## Licencia
 
-MIT — ver [LICENSE](LICENSE)
+AGPL-3.0-or-later — ver [LICENSE](LICENSE)
 
 ## Créditos
 
