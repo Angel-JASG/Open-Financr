@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Building2, Plus, Check, ChevronsUpDown } from "lucide-react"
 import { toast } from "sonner"
+import { useT } from "@/components/i18n-provider"
 
 type Org = { id: string; name: string; type: string; _count: { members: number } }
 type MemberOrg = { organization: Org; role: string }
@@ -24,6 +25,7 @@ type MemberOrg = { organization: Org; role: string }
 export function OrgSwitcher() {
   const { data: session } = useSession()
   const router = useRouter()
+  const t = useT()
   const [orgs, setOrgs] = useState<MemberOrg[]>([])
   const [activeOrg, setActiveOrg] = useState<Org | null>(null)
   const [openCreate, setOpenCreate] = useState(false)
@@ -61,11 +63,11 @@ export function OrgSwitcher() {
     })
     setLoading(false)
     if (res.ok) {
-      toast.success("Organización creada")
+      toast.success(t("org.created"))
       setOpenCreate(false)
       window.location.reload()
     } else {
-      toast.error("Error al crear organización")
+      toast.error(t("org.createError"))
     }
   }
 
@@ -73,14 +75,24 @@ export function OrgSwitcher() {
     <div className="flex items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-input bg-background px-3 text-xs font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
+          className="inline-flex h-8 w-full items-center gap-2 rounded-md border border-line bg-background px-2.5 text-[13px] font-medium transition-colors hover:bg-hover"
         >
-          <Building2 className="h-3.5 w-3.5" />
-          <span className="max-w-[120px] truncate">{activeOrg?.name || "..."}</span>
-          <ChevronsUpDown className="h-3 w-3 opacity-50" />
+          <span
+            aria-hidden
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-bold ${
+              activeOrg?.type === "business" ? "bg-info-soft text-info" : "bg-primary-soft text-primary"
+            }`}
+          >
+            {(activeOrg?.name || "?").charAt(0).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left">{activeOrg?.name || "…"}</span>
+          <span className="shrink-0 rounded-full bg-muted-faint px-1.5 py-0.5 text-[10px] font-medium text-muted">
+            {activeOrg?.type === "business" ? t("dashboard.business") : t("dashboard.personal")}
+          </span>
+          <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-56">
-          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">Organizaciones</div>
+        <DropdownMenuContent align="start" className="w-60 border-line bg-elevated">
+          <div className="px-2 py-1.5 text-xs font-semibold text-muted">{t("org.menuTitle")}</div>
           <DropdownMenuSeparator />
           {orgs.map((m) => (
             <DropdownMenuItem
@@ -89,13 +101,13 @@ export function OrgSwitcher() {
               className="flex items-center justify-between"
             >
               <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4" />
+                <Building2 className="h-4 w-4 text-muted" />
                 <div>
                   <p className="text-sm font-medium">{m.organization.name}</p>
-                  <p className="text-xs text-muted-foreground capitalize">{m.organization.type === "business" ? "Empresa" : "Personal"}</p>
+                  <p className="text-xs text-muted capitalize">{m.organization.type === "business" ? t("dashboard.business") : t("dashboard.personal")}</p>
                 </div>
               </div>
-              {activeOrg?.id === m.organization.id && <Check className="h-4 w-4 text-emerald-500" />}
+              {activeOrg?.id === m.organization.id && <Check className="h-4 w-4 text-primary" />}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
@@ -103,28 +115,28 @@ export function OrgSwitcher() {
             <DialogTrigger>
               <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="cursor-pointer">
                 <Plus className="h-4 w-4 mr-2" />
-                Nueva organización
+                {t("org.new")}
               </DropdownMenuItem>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Nueva organización</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>{t("org.new")}</DialogTitle></DialogHeader>
               <form onSubmit={createOrg} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="org-name">Nombre</Label>
-                  <Input id="org-name" name="name" placeholder="Mi Empresa" required />
+                  <Label htmlFor="org-name">{t("org.field.name")}</Label>
+                  <Input id="org-name" name="name" placeholder={t("org.field.namePlaceholder")} required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="org-type">Tipo</Label>
+                  <Label htmlFor="org-type">{t("org.field.type")}</Label>
                   <Select name="type" defaultValue="personal">
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="personal">Personal</SelectItem>
-                      <SelectItem value="business">Empresa</SelectItem>
+                      <SelectItem value="personal">{t("dashboard.personal")}</SelectItem>
+                      <SelectItem value="business">{t("dashboard.business")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? "Creando..." : "Crear organización"}
+                  {loading ? t("org.creating") : t("org.create")}
                 </Button>
               </form>
             </DialogContent>

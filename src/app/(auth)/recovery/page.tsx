@@ -4,12 +4,14 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { AuthShell } from "../auth-shell"
+import { FormField } from "@/components/finance/form-field"
+import { useT } from "@/components/i18n-provider"
 import { toast } from "sonner"
 
 export default function RecoveryPage() {
   const router = useRouter()
+  const t = useT()
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
 
@@ -29,62 +31,41 @@ export default function RecoveryPage() {
     setLoading(false)
     if (res.ok) {
       setDone(true)
-      toast.success("Contraseña cambiada. Ya puedes iniciar sesión.")
+      toast.success(t("auth.recovery.doneDesc"))
     } else {
       const data = await res.json()
-      toast.error(data.error || "Error")
+      toast.error(data.error || t("auth.recovery.error"))
     }
   }
 
   if (done) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader>
-            <CardTitle>Contraseña restablecida</CardTitle>
-            <CardDescription>Tu contraseña ha sido cambiada exitosamente.</CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button className="w-full" onClick={() => router.push("/login")}>Ir al login</Button>
-          </CardFooter>
-        </Card>
-      </div>
+      <AuthShell title={t("auth.recovery.doneTitle")} description={t("auth.recovery.doneDesc")}>
+        <Button className="w-full" onClick={() => router.push("/login")}>{t("auth.recovery.goLogin")}</Button>
+      </AuthShell>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Recuperar cuenta</CardTitle>
-          <CardDescription>Ingresa tu email, código de recuperación y nueva contraseña</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="w-full max-w-md p-6 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" required placeholder="tu@email.com" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="code">Código de recuperación</Label>
-              <Input id="code" name="code" required placeholder="ABCD1234" maxLength={8} />
-              <p className="text-xs text-muted-foreground">El código de 8 caracteres que recibiste al crear tu cuenta.</p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">Nueva contraseña</Label>
-              <Input id="newPassword" name="newPassword" type="password" required minLength={6} />
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-2">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Procesando..." : "Cambiar contraseña"}
-            </Button>
-            <p className="text-sm text-muted-foreground text-center">
-              <a href="/login" className="text-primary hover:underline">Volver al login</a>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+    <AuthShell
+      title={t("auth.recovery.title")}
+      description={t("auth.recovery.desc")}
+      footer={<a href="/login" className="font-medium text-primary hover:underline">{t("auth.recovery.backLogin")}</a>}
+    >
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <FormField label={t("auth.field.email")} htmlFor="email">
+          <Input id="email" name="email" type="email" required placeholder="tu@email.com" autoComplete="email" className="border-line bg-surface" />
+        </FormField>
+        <FormField label={t("auth.recovery.codeLabel")} htmlFor="code" hint={t("auth.recovery.codeHint")}>
+          <Input id="code" name="code" required placeholder="A1B2C3D4E5F6A7B8" maxLength={16} className="tnum border-line bg-surface uppercase" />
+        </FormField>
+        <FormField label={t("auth.recovery.newPassword")} htmlFor="newPassword">
+          <Input id="newPassword" name="newPassword" type="password" required minLength={8} autoComplete="new-password" className="border-line bg-surface" />
+        </FormField>
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? t("auth.recovery.submitting") : t("auth.recovery.submit")}
+        </Button>
+      </form>
+    </AuthShell>
   )
 }

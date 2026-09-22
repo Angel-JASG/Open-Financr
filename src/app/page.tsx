@@ -1,102 +1,109 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import {
-  Landmark, Shield, Globe, Lock, Code2, Heart,
-  ArrowRight, CheckCircle2, BarChart3, Wallet, Target,
+  Landmark, ShieldCheck, Globe2, Lock, Code2, Heart,
+  ArrowRight, Wallet, BarChart3, Target,
 } from "lucide-react"
+import { getT } from "@/lib/i18n-server"
 
-export default function LandingPage() {
+const featureIcons = [Wallet, BarChart3, Target, ShieldCheck, Globe2, Lock]
+const featureKeys = [
+  ["landing.features.1.title", "landing.features.1.desc"],
+  ["landing.features.2.title", "landing.features.2.desc"],
+  ["landing.features.3.title", "landing.features.3.desc"],
+  ["landing.features.4.title", "landing.features.4.desc"],
+  ["landing.features.5.title", "landing.features.5.desc"],
+  ["landing.features.6.title", "landing.features.6.desc"],
+] as const
+
+export default async function LandingPage() {
+  const t = await getT()
+  const features = featureKeys.map(([title, desc], i) => ({
+    icon: featureIcons[i],
+    title: t(title),
+    desc: t(desc),
+  }))
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b">
+      <header className="border-b border-soft">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.svg" alt="Open Financr" className="h-9 w-auto" />
-            <span className="font-semibold">Open Financr</span>
+            <img src="/logo.svg" alt="Open Financr" className="h-8 w-auto" />
+            <span className="text-[15px] font-semibold tracking-tight">Open Financr</span>
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground">Iniciar sesión</Link>
-            <Link href="/register"><Button size="sm">Empezar</Button></Link>
-          </div>
+          <nav aria-label="Access" className="flex items-center gap-2">
+            <Link href="/login" className="rounded-md px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground">
+              {t("landing.signIn")}
+            </Link>
+            <Link href="/register">
+              <Button size="sm">{t("landing.start")}</Button>
+            </Link>
+          </nav>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="mx-auto max-w-5xl px-4 py-20 text-center">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          Tu dinero, tu control, <span className="text-primary">tu servidor</span>
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-          Open Financr es un dashboard financiero open source para personas y negocios.
-          Gestiona ingresos, gastos, metas e impuestos — sin depender de terceros.
-        </p>
-        <div className="mt-8 flex justify-center gap-3">
-          <Link href="/register"><Button size="lg" className="gap-2">Usar gratis <ArrowRight className="h-4 w-4" /></Button></Link>
-          <a href="https://github.com" target="_blank" rel="noreferrer"><Button size="lg" variant="outline" className="gap-2"><Code2 className="h-4 w-4" /> GitHub</Button></a>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section className="mx-auto max-w-5xl px-4 py-12">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Card><CardContent className="p-5 space-y-2">
-            <Wallet className="h-5 w-5 text-primary" />
-            <p className="font-medium">Multi-cuenta</p>
-            <p className="text-sm text-muted-foreground">Bancos, efectivo, crédito, inversiones y crypto en un solo lugar.</p>
-          </CardContent></Card>
-          <Card><CardContent className="p-5 space-y-2">
-            <BarChart3 className="h-5 w-5 text-primary" />
-            <p className="font-medium">Dashboard visual</p>
-            <p className="text-sm text-muted-foreground">Patrimonio neto, health score, heatmaps y evolución mensual.</p>
-          </CardContent></Card>
-          <Card><CardContent className="p-5 space-y-2">
-            <Target className="h-5 w-5 text-primary" />
-            <p className="font-medium">Metas y presupuestos</p>
-            <p className="text-sm text-muted-foreground">Define objetivos de ahorro y presupuestos por categoría.</p>
-          </CardContent></Card>
-          <Card><CardContent className="p-5 space-y-2">
-            <Shield className="h-5 w-5 text-primary" />
-            <p className="font-medium">Impuestos configurables</p>
-            <p className="text-sm text-muted-foreground">Adapta el motor fiscal a cualquier país, no solo México.</p>
-          </CardContent></Card>
-          <Card><CardContent className="p-5 space-y-2">
-            <Globe className="h-5 w-5 text-primary" />
-            <p className="font-medium">Multi-país</p>
-            <p className="text-sm text-muted-foreground">Soporta múltiples monedas, locales y zonas horarias.</p>
-          </CardContent></Card>
-          <Card><CardContent className="p-5 space-y-2">
-            <Lock className="h-5 w-5 text-primary" />
-            <p className="font-medium">Privacidad primero</p>
-            <p className="text-sm text-muted-foreground">Self-hosted con Docker. Tus datos nunca salen de tu servidor.</p>
-          </CardContent></Card>
-        </div>
-      </section>
-
-      {/* Open source */}
-      <section className="border-t bg-muted/30">
-        <div className="mx-auto max-w-5xl px-4 py-16 text-center">
-          <Code2 className="h-10 w-10 mx-auto text-primary mb-4" />
-          <h2 className="text-2xl font-bold">100% Open Source</h2>
-          <p className="mx-auto mt-2 max-w-xl text-muted-foreground">
-            Open Financr es software libre bajo licencia MIT. Puedes usarlo, modificarlo y hostearlo tú mismo sin costo.
-            Si te resulta útil, considera apoyar el desarrollo.
+      <main>
+        <section className="mx-auto max-w-5xl px-4 pt-20 pb-14 text-center">
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted">
+            <Landmark className="h-3.5 w-3.5 text-primary" aria-hidden />
+            {t("landing.badge")}
           </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <a href="https://github.com/sponsors" target="_blank" rel="noreferrer"><Button variant="outline" className="gap-2"><Heart className="h-4 w-4" /> Donar</Button></a>
+          <h1 className="mx-auto mt-5 max-w-2xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            {t("landing.titleA")}<span className="text-primary">{t("landing.titleB")}</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-muted">
+            {t("landing.subtitle")}
+          </p>
+          <div className="mt-8 flex justify-center gap-2.5">
+            <Link href="/register">
+              <Button size="lg" className="gap-1.5">{t("landing.cta.start")} <ArrowRight className="h-4 w-4" aria-hidden /></Button>
+            </Link>
+            <a href="https://git.alpyr.net/Alpyr/Open-Financr" target="_blank" rel="noreferrer">
+              <Button size="lg" variant="outline" className="gap-1.5"><Code2 className="h-4 w-4" aria-hidden /> {t("landing.cta.source")}</Button>
+            </a>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Footer */}
-      <footer className="border-t">
-        <div className="mx-auto max-w-5xl px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <p>© {new Date().getFullYear()} Open Financr. Open source bajo MIT.</p>
+        <section aria-label={t("landing.badge")} className="mx-auto max-w-3xl px-4 pb-16">
+          <dl className="divide-y divide-soft border-y border-soft">
+            {features.map((f) => (
+              <div key={f.title} className="flex items-start gap-3.5 py-4">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary">
+                  <f.icon className="h-4.5 w-4.5" aria-hidden />
+                </span>
+                <div>
+                  <dt className="text-[15px] font-medium">{f.title}</dt>
+                  <dd className="mt-0.5 text-sm text-muted">{f.desc}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="border-t border-soft bg-surface">
+          <div className="mx-auto max-w-5xl px-4 py-14 text-center">
+            <Code2 className="mx-auto mb-3 h-8 w-8 text-primary" aria-hidden />
+            <h2 className="text-xl font-semibold tracking-tight">{t("landing.oss.title")}</h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted">
+              {t("landing.oss.desc")}
+            </p>
+            <div className="mt-5">
+              <a href="https://git.alpyr.net/Alpyr/Open-Financr" target="_blank" rel="noreferrer">
+                <Button variant="outline" className="gap-1.5"><Heart className="h-4 w-4" aria-hidden /> {t("landing.oss.support")}</Button>
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-soft">
+        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-6 text-[13px] text-muted sm:flex-row">
+          <p>{t("landing.footer.license", { year: new Date().getFullYear() })}</p>
           <div className="flex gap-4">
-            <Link href="/terms" className="hover:text-foreground">Términos</Link>
-            <Link href="/privacy" className="hover:text-foreground">Privacidad</Link>
+            <Link href="/terms" className="transition-colors hover:text-foreground">{t("landing.footer.terms")}</Link>
+            <Link href="/privacy" className="transition-colors hover:text-foreground">{t("landing.footer.privacy")}</Link>
           </div>
         </div>
       </footer>

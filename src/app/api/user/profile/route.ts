@@ -1,15 +1,13 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { profileSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function PUT(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const { name, image } = await req.json()
+export const PUT = withOrg(async ({ userId }, req) => {
+  const data = await parseBody(req, profileSchema)
   await prisma.user.update({
-    where: { id: session.user.id },
-    data: { name, image },
+    where: { id: userId },
+    data: { name: data.name, image: data.image ?? null },
   })
   return NextResponse.json({ success: true })
-}
+})

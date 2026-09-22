@@ -1,36 +1,26 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { goalSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const goals = await prisma.goal.findMany({
-    where: { organizationId: user.activeOrgId },
+export const GET = withOrg(async ({ orgId }) => {
+  return NextResponse.json(await prisma.goal.findMany({
+    where: { organizationId: orgId },
     orderBy: { createdAt: "desc" },
-  })
-  return NextResponse.json(goals)
-}
+  }))
+})
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const data = await req.json()
+export const POST = withOrg(async ({ orgId }, req) => {
+  const data = await parseBody(req, goalSchema)
   const goal = await prisma.goal.create({
     data: {
       name: data.name,
       targetAmount: data.targetAmount,
-      currentAmount: data.currentAmount || 0,
-      deadline: data.deadline ? new Date(data.deadline) : null,
+      currentAmount: data.currentAmount ?? 0,
+      deadline: data.deadline ?? null,
       type: data.type || "savings",
-      organizationId: user.activeOrgId,
+      organizationId: orgId,
     },
   })
   return NextResponse.json(goal, { status: 201 })
-}
+})

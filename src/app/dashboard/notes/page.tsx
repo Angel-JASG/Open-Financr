@@ -1,16 +1,19 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Plus, Trash2 } from "lucide-react"
+import { Trash2, StickyNote, Pencil } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { PageHeader, EmptyState } from "@/components/finance/primitives"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { useT } from "@/components/i18n-provider"
 
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
+// ponytail: colores guardados en DB como dato de usuario (exentos de tokens)
 const NOTE_COLORS = [
   "bg-amber-100 dark:bg-amber-950 border-amber-300 dark:border-amber-700",
   "bg-emerald-100 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-700",
@@ -24,6 +27,7 @@ type Note = { id: string; title: string; content: string; color: string; noteX: 
 
 export default function NotesPage() {
   const router = useRouter()
+  const t = useT()
   const [notes, setNotes] = useState<Note[]>([])
   const [open, setOpen] = useState(false)
   const [editNote, setEditNote] = useState<Note | null>(null)
@@ -46,8 +50,8 @@ export default function NotesPage() {
       headers: { "Content-Type": "application/json" },
     })
     setLoading(false)
-    if (res.ok) { toast.success(editNote ? "Actualizada" : "Creada"); setOpen(false); setEditNote(null); router.refresh() }
-    else toast.error("Error")
+    if (res.ok) { toast.success(editNote ? t("notes.updated") : t("notes.created")); setOpen(false); setEditNote(null); router.refresh() }
+    else toast.error(t("notes.error"))
   }
 
   function handleMouseDown(e: React.MouseEvent, noteId: string) {
@@ -84,65 +88,76 @@ export default function NotesPage() {
 
   async function deleteNote(id: string) {
     await fetch(`/api/notes/${id}`, { method: "DELETE" })
-    setNotes((p) => p.filter((n) => n.id !== id)); toast.success("Eliminada")
+    setNotes((p) => p.filter((n) => n.id !== id)); toast.success(t("notes.deleted"))
   }
 
   return (
-    <div className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
-      <div className="flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Pizarrón</h1>
-          <p className="text-muted-foreground">Arrastra las notas libremente por el espacio</p>
-        </div>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditNote(null) }}>
-          <DialogTrigger className={triggerClass}><Plus className="h-4 w-4" /> Nueva nota</DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>{editNote ? "Editar" : "Nueva"} nota</DialogTitle></DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <Input name="title" placeholder="Título" required defaultValue={editNote?.title} />
-              <Textarea name="content" placeholder="Contenido..." rows={6} defaultValue={editNote?.content || ""} />
-              <div className="flex gap-2">
-                {NOTE_COLORS.map((c) => (
-                  <label key={c} className="cursor-pointer">
-                    <input type="radio" name="color" value={c} defaultChecked={editNote?.color === c || (!editNote && c === NOTE_COLORS[0])} className="sr-only peer" />
-                    <div className={cn("h-6 w-6 rounded border-2 border-transparent peer-checked:border-foreground", c.split(" ")[0])} />
-                  </label>
-                ))}
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? "Guardando..." : editNote ? "Actualizar" : "Crear"}</Button>
+    <div className="flex h-[calc(100vh-8rem)] flex-col space-y-5">
+      <PageHeader
+        title={t("notes.title")}
+        description={t("notes.desc")}
+        actions={
+          <CreateDialog
+            label={t("notes.new")}
+            title={editNote ? t("notes.edit") : t("notes.new")}
+            description={editNote ? t("notes.editDesc") : t("notes.newDesc")}
+            open={open}
+            onOpenChange={(v) => { setOpen(v); if (!v) setEditNote(null) }}
+          >
+            <form onSubmit={handleSubmit} className="space-y-3 pt-1">
+              <FormField label={t("notes.field.title")} htmlFor="note-title">
+                <Input id="note-title" name="title" placeholder={t("notes.field.title")} required defaultValue={editNote?.title} />
+              </FormField>
+              <FormField label={t("notes.field.content")} htmlFor="note-content">
+                <Textarea id="note-content" name="content" placeholder={t("notes.field.contentPlaceholder")} rows={5} defaultValue={editNote?.content || ""} />
+              </FormField>
+              <FormField label={t("notes.field.color")}>
+                <div className="flex gap-2">
+                  {NOTE_COLORS.map((c) => (
+                    <label key={c} className="cursor-pointer">
+                      <input type="radio" name="color" value={c} defaultChecked={editNote?.color === c || (!editNote && c === NOTE_COLORS[0])} className="sr-only peer" aria-label={t("notes.colorAria")} />
+                      <div className={cn("h-6 w-6 rounded-md border border-line peer-checked:ring-2 peer-checked:ring-primary peer-checked:ring-offset-1", c.split(" ")[0])} />
+                    </label>
+                  ))}
+                </div>
+              </FormField>
+              <Button type="submit" className="w-full" disabled={loading}>{loading ? t("notes.save") : editNote ? t("notes.update") : t("notes.create")}</Button>
             </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </CreateDialog>
+        }
+      />
 
-      <div ref={boardRef} className="flex-1 relative rounded-lg border bg-muted/20 overflow-hidden min-h-[500px]">
+      <div ref={boardRef} className="relative min-h-[500px] flex-1 overflow-hidden rounded-lg border border-line bg-muted-faint">
         {notes.length === 0 ? (
-          <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">Haz clic en Nueva nota para empezar tu pizarrón</div>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <EmptyState icon={StickyNote} title={t("notes.empty.title")} hint={t("notes.empty.hint")} />
+          </div>
         ) : (
           notes.map((note) => (
-            <div
+            <article
               key={note.id}
+              aria-label={note.title}
               className={cn(
-                "absolute rounded-lg border shadow-md p-3 w-48 min-h-[120px] flex flex-col transition-shadow select-none",
+                "absolute flex min-h-[120px] w-48 flex-col rounded-lg border p-3 shadow-card select-none",
                 note.color || NOTE_COLORS[0],
-                dragging === note.id ? "shadow-xl z-50 cursor-grabbing opacity-90" : "cursor-grab hover:shadow-lg"
+                dragging === note.id ? "z-50 cursor-grabbing opacity-90 shadow-xl" : "cursor-grab"
               )}
               style={{ left: note.noteX, top: note.noteY }}
               onMouseDown={(e) => handleMouseDown(e, note.id)}
             >
-              <div className="flex items-start justify-between gap-1 mb-1">
-                <p className="text-sm font-semibold truncate flex-1">{note.title}</p>
-                <div className="flex gap-0.5 shrink-0" onMouseDown={(e) => e.stopPropagation()}>
-                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => { setEditNote(note); setOpen(true) }}>
-                    <svg className="h-3 w-3" viewBox="0 0 15 15"><path d="M11.8536 1.14645C11.6583 0.951184 11.3417 0.951184 11.1465 1.14645L3.71455 8.57836C3.62459 8.66832 3.55263 8.77461 3.50251 8.89155L2.04044 12.303C1.9599 12.491 2.00189 12.709 2.14646 12.8536C2.29103 12.9981 2.50905 13.0401 2.69697 12.9596L6.10847 11.4975C6.2254 11.4474 6.3317 11.3754 6.42166 11.2855L13.8536 3.85355C14.0488 3.65829 14.0488 3.34171 13.8536 3.14645L11.8536 1.14645Z" fill="currentColor"/></svg>
+              <div className="mb-1 flex items-start justify-between gap-1">
+                <h3 className="flex-1 truncate text-sm font-medium">{note.title}</h3>
+                <div className="flex shrink-0 gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditNote(note); setOpen(true) }} aria-label={t("notes.editAria", { title: note.title })}>
+                    <Pencil className="h-3 w-3" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => deleteNote(note.id)}>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 hover:bg-danger-soft hover:text-danger" onClick={() => deleteNote(note.id)} aria-label={t("notes.deleteAria", { title: note.title })}>
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
               </div>
-              <p className="text-xs flex-1 whitespace-pre-wrap overflow-hidden">{note.content || "Sin contenido"}</p>
-            </div>
+              <p className="flex-1 overflow-hidden text-[13px] whitespace-pre-wrap text-muted">{note.content || t("notes.noContent")}</p>
+            </article>
           ))
         )}
       </div>

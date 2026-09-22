@@ -43,8 +43,8 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({ error: "Invalid type" }, { status: 400 })
-  } catch (e: any) {
-    console.error("market API error:", e?.message || e)
-    return NextResponse.json({ error: `Failed to fetch data: ${e?.message || "Unknown error"}` }, { status: 500 })
+  } catch (e) {
+    console.error("market API error:", e instanceof Error ? e.message : e)
+    return NextResponse.json({ error: "No se pudieron obtener los datos de mercado" }, { status: 500 })
   }
 }

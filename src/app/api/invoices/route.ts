@@ -1,42 +1,41 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody, assertInOrg } from "@/lib/api"
+import { invoiceSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+export const GET = withOrg(async ({ orgId }) => {
   return NextResponse.json(await prisma.invoice.findMany({
-    where: { organizationId: user.activeOrgId },
+    where: { organizationId: orgId },
     include: { client: true },
     orderBy: { issuedAt: "desc" },
   }))
-}
+})
 
-export async function POST(req: Request) {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const d = await req.json()
+export const POST = withOrg(async ({ orgId }, req) => {
+  const data = await parseBody(req, invoiceSchema)
+  await assertInOrg(orgId, { clientId: data.clientId })
 
-    const folio = `F${Date.now().toString(36).toUpperCase()}`
-    const iva = d.type === "income" ? Number(d.subtotal) * 0.16 : 0
-    const total = Number(d.subtotal) + iva
+  const folio = `F${Date.now().toString(36).toUpperCase()}`
+  const iva = data.type === "income" ? data.subtotal * 0.16 : 0
+  const total = data.subtotal + iva
 
-    const invoice = await prisma.invoice.create({
-      data: {
-        ...d, folio, iva, total, organizationId: user.activeOrgId,
-        issuedAt: new Date(d.issuedAt || Date.now()),
-        dueAt: d.dueAt ? new Date(d.dueAt) : undefined,
-      },
-      include: { client: true },
-    })
-    return NextResponse.json(invoice, { status: 201 })
-  } catch (e) {
-    console.error("invoice create error:", e)
-    return NextResponse.json({ error: "Error" }, { status: 500 })
-  }
-}
+  const invoice = await prisma.invoice.create({
+    data: {
+      type: data.type ?? "income",
+      clientId: data.clientId || undefined,
+      clientName: data.clientName || "",
+      clientRfc: data.clientRfc,
+      concept: data.concept,
+      subtotal: data.subtotal,
+      iva,
+      total,
+      status: data.status ?? "pending",
+      folio,
+      organizationId: orgId,
+      issuedAt: data.issuedAt ?? new Date(),
+      dueAt: data.dueAt ?? undefined,
+    },
+    include: { client: true },
+  })
+  return NextResponse.json(invoice, { status: 201 })
+})

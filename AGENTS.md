@@ -9,8 +9,12 @@ This is a Next.js 16 project using the App Router with TypeScript and Turbopack.
 - Server components use `async` + `auth()` for session checks
 - All data passed from server to client components must be plain objects (no Prisma Decimal/Date instances)
 - Use `serialize()` from `src/lib/serialize.ts` or manual mapping to convert Prisma types
-- API routes use `auth()` + Prisma with `user.activeOrgId` for organization scoping
-- `[id]` route handlers must check organization ownership before update/delete
+- API routes are wrapped with `withOrg(handler, role?)` from `src/lib/api.ts`; it authenticates, scopes to `orgId`, and maps errors. Never re-implement session/`activeOrgId` lookups per route.
+- Validate every request body with a zod schema from `src/lib/schemas.ts` via `parseBody(req, schema)`. Never pass raw bodies to Prisma.
+- Any referenced id (`accountId`, `categoryId`, `projectId`, `clientId`) must be checked with `assertInOrg(orgId, refs)` before writes.
+- Public routes (`/api/invitations` lookup, `/api/market`, `/api/bank/institutions`) use `handleApiError(e)` for consistent errors.
+- Auth endpoints are rate-limited with `src/lib/rate-limit.ts` (in-memory; swap for Redis if multi-instance).
+- UI strings go through i18n: `useT()` in client components, `getT()` in server components. Add every key to **both** `es` and `en` in `src/lib/i18n.ts` (the `es` object defines the `MessageKey` type).
 
 ## Stack versions
 

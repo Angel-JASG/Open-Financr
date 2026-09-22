@@ -2,23 +2,73 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Plus, Pencil, Trash2 } from "lucide-react"
+import { Pencil, Tags } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { PageHeader, SectionHeader, EmptyState } from "@/components/finance/primitives"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { ConfirmDelete } from "@/components/finance/confirm-delete"
+import { CategoryRulesManager } from "@/components/categories/category-rules-manager"
+import { useT } from "@/components/i18n-provider"
 
 type Category = { id: string; name: string; type: string; color: string }
 
 const PRESET_COLORS = ["#10b981", "#ef4444", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316", "#84cc16", "#6366f1"]
 
+function CategoryRow({ c, onEdit, onDelete }: { c: Category; onEdit: () => void; onDelete: (id: string) => Promise<Response> }) {
+  const t = useT()
+  return (
+    <li className="flex items-center justify-between gap-3 py-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} aria-hidden />
+        <span className="truncate text-sm">{c.name}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-muted hover:text-foreground"
+          onClick={onEdit}
+          aria-label={t("cat.editAria", { name: c.name })}
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+        <ConfirmDelete name={c.name} onConfirm={() => onDelete(c.id)} />
+      </div>
+    </li>
+  )
+}
+
+function CategorySection({ title, hint, items, emptyText, onEdit, onDelete }: {
+  title: string; hint: string; items: Category[]; emptyText: string
+  onEdit: (c: Category) => void; onDelete: (id: string) => Promise<Response>
+}) {
+  return (
+    <section className="rounded-lg border border-line bg-surface p-4 shadow-card">
+      <SectionHeader
+        title={title}
+        description={hint}
+        action={items.length > 0 ? <Badge variant="outline" className="tnum text-[11px]">{items.length}</Badge> : undefined}
+      />
+      {items.length === 0 ? (
+        <p className="py-4 text-center text-sm text-muted">{emptyText}</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-soft">
+          {items.map((c) => <CategoryRow key={c.id} c={c} onEdit={() => onEdit(c)} onDelete={onDelete} />)}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 export default function CategoriesPage() {
   const router = useRouter()
+  const t = useT()
   const [categories, setCategories] = useState<Category[]>([])
   const [open, setOpen] = useState(false)
   const [editCat, setEditCat] = useState<Category | null>(null)
@@ -35,96 +85,84 @@ export default function CategoriesPage() {
     const method = editCat ? "PUT" : "POST"
     const res = await fetch(url, { method, body: JSON.stringify(data), headers: { "Content-Type": "application/json" } })
     setLoading(false)
-    if (res.ok) { toast.success(editCat ? "Categoría actualizada" : "Categoría creada"); setOpen(false); setEditCat(null); router.refresh() }
-    else toast.error("Error")
+    if (res.ok) { toast.success(editCat ? t("cat.updated") : t("cat.created")); setOpen(false); setEditCat(null); router.refresh() }
+    else toast.error(t("cat.error"))
   }
 
   async function deleteCat(id: string) {
-    await fetch(`/api/categories/${id}`, { method: "DELETE" })
-    toast.success("Eliminada")
-    router.refresh()
+    return fetch(`/api/categories/${id}`, { method: "DELETE" })
   }
 
   const incomeCats = categories.filter((c) => c.type === "income")
   const expenseCats = categories.filter((c) => c.type === "expense")
 
+  function editCategory(c: Category) {
+    setEditCat(c)
+    setOpen(true)
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Categorías</h1>
-          <p className="text-muted-foreground">Organiza tus ingresos y gastos</p>
-        </div>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditCat(null) }}>
-          <DialogTrigger className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9">
-            <Plus className="h-4 w-4" /> Nueva categoría
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>{editCat ? "Editar" : "Nueva"} categoría</DialogTitle></DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2"><Label>Nombre</Label><Input name="name" required defaultValue={editCat?.name} /></div>
-              <div className="space-y-2">
-                <Label>Tipo</Label>
-                <Select name="type" defaultValue={editCat?.type || "expense"}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="income">Ingreso</SelectItem><SelectItem value="expense">Gasto</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Color</Label>
-                <div className="flex flex-wrap gap-2">
+      <PageHeader
+        title={t("cat.title")}
+        description={t("cat.desc")}
+        actions={
+          <CreateDialog
+            label={t("cat.new")}
+            title={editCat ? t("cat.edit") : t("cat.new")}
+            description={t("cat.newDesc")}
+            open={open}
+            onOpenChange={(v) => { setOpen(v); if (!v) setEditCat(null) }}
+          >
+            <form onSubmit={handleSubmit} className="space-y-4" key={editCat?.id ?? "new"}>
+              <FormField label={t("cat.field.name")} htmlFor="cat-name">
+                <Input id="cat-name" name="name" required defaultValue={editCat?.name} placeholder={t("cat.field.namePlaceholder")} className="border-line bg-surface" />
+              </FormField>
+              <FormField label={t("cat.field.type")} htmlFor="cat-type">
+                <NativeSelect id="cat-type" name="type" defaultValue={editCat?.type || "expense"}>
+                  <option value="income">{t("cat.type.income")}</option>
+                  <option value="expense">{t("cat.type.expense")}</option>
+                </NativeSelect>
+              </FormField>
+              <FormField label={t("cat.field.color")} hint={t("cat.field.colorHint")}>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("cat.colorAria")}>
                   {PRESET_COLORS.map((c) => (
-                    <label key={c} className="cursor-pointer">
+                    <label key={c} className="cursor-pointer" title={c}>
                       <input type="radio" name="color" value={c} defaultChecked={editCat?.color === c || (!editCat && c === PRESET_COLORS[0])} className="peer sr-only" />
-                      <div className={cn("h-7 w-7 rounded-full border-2 border-transparent peer-checked:border-foreground", c === "#10b981" && "bg-emerald-500", c === "#ef4444" && "bg-red-500", c === "#3b82f6" && "bg-blue-500", c === "#f59e0b" && "bg-amber-500", c === "#8b5cf6" && "bg-violet-500", c === "#ec4899" && "bg-pink-500", c === "#06b6d4" && "bg-cyan-500", c === "#f97316" && "bg-orange-500", c === "#84cc16" && "bg-lime-500", c === "#6366f1" && "bg-indigo-500")} />
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "block h-7 w-7 rounded-full border-2 border-transparent transition-transform",
+                          "peer-checked:border-foreground peer-checked:scale-110 peer-focus-visible:border-foreground hover:scale-105"
+                        )}
+                        style={{ backgroundColor: c }}
+                      />
                     </label>
                   ))}
                 </div>
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? "Guardando..." : editCat ? "Actualizar" : "Crear"}</Button>
+              </FormField>
+              <Button type="submit" className="w-full" disabled={loading}>{loading ? t("common.loading") : editCat ? t("cat.save") : t("cat.create")}</Button>
             </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </CreateDialog>
+        }
+      />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-emerald-600">Ingresos</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {incomeCats.map((c) => (
-              <div key={c.id} className="flex items-center justify-between border-b pb-2 last:border-0">
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full" style={{ backgroundColor: c.color }} />
-                  <span className="text-sm">{c.name}</span>
-                </div>
-                <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditCat(c); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteCat(c.id)}><Trash2 className="h-3 w-3" /></Button>
-                </div>
-              </div>
-            ))}
-            {incomeCats.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">Sin categorías de ingreso</p>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-red-600">Gastos</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {expenseCats.map((c) => (
-              <div key={c.id} className="flex items-center justify-between border-b pb-2 last:border-0">
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full" style={{ backgroundColor: c.color }} />
-                  <span className="text-sm">{c.name}</span>
-                </div>
-                <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditCat(c); setOpen(true) }}><Pencil className="h-3 w-3" /></Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => deleteCat(c.id)}><Trash2 className="h-3 w-3" /></Button>
-                </div>
-              </div>
-            ))}
-            {expenseCats.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">Sin categorías de gasto</p>}
-          </CardContent>
-        </Card>
-      </div>
+      {categories.length === 0 ? (
+        <div className="rounded-lg border border-line bg-surface shadow-card">
+          <EmptyState
+            icon={Tags}
+            title={t("cat.empty.title")}
+            hint={t("cat.empty.hint")}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          <CategorySection title={t("cat.income.title")} hint={t("cat.income.hint")} items={incomeCats} emptyText={t("cat.emptyIncome")} onEdit={editCategory} onDelete={deleteCat} />
+          <CategorySection title={t("cat.expense.title")} hint={t("cat.expense.hint")} items={expenseCats} emptyText={t("cat.emptyExpense")} onEdit={editCategory} onDelete={deleteCat} />
+        </div>
+      )}
+
+      <CategoryRulesManager />
     </div>
   )
 }

@@ -1,25 +1,22 @@
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { demoSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
+import { recomputeAccountBalance } from "@/lib/accounts"
 
 // ponytail: demo data generator for testing
 // Only works when NEXT_PUBLIC_DEMO_MODE=true
 
-export async function POST(req: Request) {
+export const POST = withOrg(async ({ orgId }, req) => {
   if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {
     return NextResponse.json({ error: "Demo mode disabled" }, { status: 404 })
   }
 
-  const { prisma } = await import("@/lib/prisma")
-  const { auth } = await import("@/lib/auth")
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const { action } = await req.json()
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const { action } = await parseBody(req, demoSchema)
 
   if (action === "generate_transactions") {
-    const accounts = await prisma.account.findMany({ where: { organizationId: user.activeOrgId } })
-    const categories = await prisma.category.findMany({ where: { organizationId: user.activeOrgId } })
+    const accounts = await prisma.account.findMany({ where: { organizationId: orgId } })
+    const categories = await prisma.category.findMany({ where: { organizationId: orgId } })
     if (accounts.length === 0 || categories.length === 0) {
       return NextResponse.json({ error: "Necesitas cuentas y categorías primero" }, { status: 400 })
     }
@@ -41,17 +38,20 @@ export async function POST(req: Request) {
         date,
         accountId: bankAccount.id,
         categoryId: cat.id,
-        organizationId: user.activeOrgId,
+        organizationId: orgId,
       })
     }
     await prisma.transaction.createMany({ data: tx })
+    await recomputeAccountBalance(bankAccount.id)
     return NextResponse.json({ created: tx.length })
   }
 
   if (action === "reset_demo") {
-    await prisma.transaction.deleteMany({ where: { organizationId: user.activeOrgId, description: { contains: "demo" } } })
+    await prisma.transaction.deleteMany({ where: { organizationId: orgId, description: { contains: "demo" } } })
+    const accounts = await prisma.account.findMany({ where: { organizationId: orgId }, select: { id: true } })
+    await Promise.all(accounts.map((a) => recomputeAccountBalance(a.id)))
     return NextResponse.json({ success: true })
   }
 
   return NextResponse.json({ error: "Invalid action" }, { status: 400 })
-}
+})

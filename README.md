@@ -1,8 +1,21 @@
 # Open Financr
 
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
+[![Prisma](https://img.shields.io/badge/Prisma-7-2D3748)](https://www.prisma.io)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](https://www.postgresql.org)
+
 Gestión financiera personal y empresarial — self-hosted, open source.
 
 Dashboard moderno con dark mode, multi-organización (personal + empresa), tracking de ingresos/gastos, crypto portfolio, facturación electrónica, impuestos, y más.
+
+## Capturas
+
+| Dashboard | Conexiones |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Cuentas](docs/screenshots/accounts.png) |
+
+> Añade tus capturas en `docs/screenshots/` (`dashboard.png`, `accounts.png`).
 
 ## Stack
 
@@ -22,7 +35,7 @@ Dashboard moderno con dark mode, multi-organización (personal + empresa), track
 
 ```bash
 # 1. Clonar
-git clone https://github.com/tuusuario/open-financr.git
+git clone https://git.alpyr.net/Alpyr/Open-Financr.git
 cd open-financr
 
 # 2. Configurar

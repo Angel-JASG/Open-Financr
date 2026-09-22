@@ -1,15 +1,11 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody, assertInOrg } from "@/lib/api"
+import { budgetSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
+export const GET = withOrg(async ({ orgId }) => {
   const budgets = await prisma.budget.findMany({
-    where: { organizationId: user.activeOrgId },
+    where: { organizationId: orgId },
     include: { category: true },
   })
 
@@ -17,7 +13,7 @@ export async function GET() {
   const withActual = await Promise.all(budgets.map(async (b) => {
     const actual = await prisma.transaction.aggregate({
       where: {
-        organizationId: user.activeOrgId,
+        organizationId: orgId,
         type: "expense",
         categoryId: b.categoryId,
         date: { gte: new Date(b.year, b.month - 1, 1), lt: new Date(b.year, b.month, 1) },
@@ -28,13 +24,10 @@ export async function GET() {
   }))
 
   return NextResponse.json(withActual)
-}
+})
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const d = await req.json()
-  return NextResponse.json(await prisma.budget.create({ data: { ...d, organizationId: user.activeOrgId } }), { status: 201 })
-}
+export const POST = withOrg(async ({ orgId }, req) => {
+  const data = await parseBody(req, budgetSchema)
+  await assertInOrg(orgId, { categoryId: data.categoryId })
+  return NextResponse.json(await prisma.budget.create({ data: { ...data, organizationId: orgId } }), { status: 201 })
+})

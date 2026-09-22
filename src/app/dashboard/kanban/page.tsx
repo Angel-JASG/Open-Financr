@@ -2,70 +2,73 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Trash2, GripVertical, ArrowLeft, ArrowRight } from "lucide-react"
+import { GripVertical, ArrowLeft, ArrowRight, Trash2, KanbanSquare } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { DndContext, closestCorners, PointerSensor, useSensor, useSensors, DragEndEvent, useDroppable } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
+import { PageHeader, EmptyState } from "@/components/finance/primitives"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { useT } from "@/components/i18n-provider"
 
 type Task = { id: string; title: string; description: string | null; status: string; priority: string; dueDate: string | null }
-const PRIORITY_COLORS: Record<string, string> = { low: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300", medium: "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300", high: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" }
-const COLUMN_COLORS: Record<string, string> = { todo: "border-t-slate-400 dark:border-t-slate-600", in_progress: "border-t-amber-400 dark:border-t-amber-500", done: "border-t-emerald-400 dark:border-t-emerald-500" }
+const PRIORITY_TONES: Record<string, string> = {
+  low: "bg-muted-faint text-muted",
+  medium: "bg-warning-soft text-warning",
+  high: "bg-danger-soft text-danger",
+}
 
 function DroppableColumn({ id, children }: { id: string; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id })
   return (
-    <div ref={setNodeRef} className={`space-y-2 min-h-[100px] rounded-lg border border-dashed p-2 transition-colors ${isOver ? "border-primary bg-primary/5" : "border-muted-foreground/25"}`}>
+    <div ref={setNodeRef} className={cn("min-h-[120px] space-y-2 rounded-lg bg-muted-faint p-2 transition-colors", isOver && "bg-primary-soft ring-1 ring-primary")}>
       {children}
     </div>
   )
 }
 
 function SortableTask({ task, onDelete, onMoveLeft, onMoveRight }: { task: Task; onDelete: (id: string) => void; onMoveLeft: (id: string) => void; onMoveRight: (id: string) => void }) {
+  const t = useT()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id })
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
 
   return (
-    <Card ref={setNodeRef} style={style} className={cn("border-t-2", COLUMN_COLORS[task.status])}>
-      <CardContent className="p-3">
-        <div className="flex items-start gap-2">
-          <div {...attributes} {...listeners} className="mt-0.5 cursor-grab active:cursor-grabbing touch-none shrink-0">
-            <GripVertical className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium">{task.title}</p>
-            <div className="flex items-center gap-1.5 mt-1.5">
-              <Badge className={cn("text-[10px] px-1.5 py-0 font-normal", PRIORITY_COLORS[task.priority] || "")}>
-                {task.priority === "high" ? "Alta" : task.priority === "medium" ? "Media" : "Baja"}
-              </Badge>
-              <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => onMoveLeft(task.id)} title="Mover izquierda">
-                <ArrowLeft className="h-3 w-3" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => onMoveRight(task.id)} title="Mover derecha">
-                <ArrowRight className="h-3 w-3" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-5 w-5 ml-auto" onClick={() => onDelete(task.id)}>
-                <Trash2 className="h-3 w-3" />
-              </Button>
-            </div>
+    <div ref={setNodeRef} style={style} className="rounded-lg border border-line bg-surface p-3 shadow-card">
+      <div className="flex items-start gap-2">
+        <div {...attributes} {...listeners} className="mt-0.5 shrink-0 cursor-grab touch-none text-muted active:cursor-grabbing" title={t("kanban.dragTitle")}>
+          <GripVertical className="h-4 w-4" aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{task.title}</p>
+          <div className="mt-2 flex items-center gap-1">
+            <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-medium", PRIORITY_TONES[task.priority] || "bg-muted-faint text-muted")}>
+              {task.priority === "high" ? t("kanban.priority.high") : task.priority === "medium" ? t("kanban.priority.medium") : t("kanban.priority.low")}
+            </span>
+            <span className="flex-1" />
+            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted hover:text-foreground" onClick={() => onMoveLeft(task.id)} aria-label={t("kanban.moveLeft", { title: task.title })}>
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted hover:text-foreground" onClick={() => onMoveRight(task.id)} aria-label={t("kanban.moveRight", { title: task.title })}>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-6 w-6 text-muted hover:bg-danger-soft hover:text-danger" onClick={() => onDelete(task.id)} aria-label={t("kanban.deleteAria", { title: task.title })}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
 
 export default function KanbanPage() {
   const router = useRouter()
+  const t = useT()
   const [tasks, setTasks] = useState<Task[]>([])
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -128,74 +131,79 @@ export default function KanbanPage() {
       headers: { "Content-Type": "application/json" },
     })
     setLoading(false)
-    if (res.ok) { toast.success("Tarea creada"); setOpen(false); router.refresh() } else toast.error("Error")
+    if (res.ok) { toast.success(t("kanban.created")); setOpen(false); router.refresh() } else toast.error(t("kanban.error"))
   }
 
   async function deleteTask(id: string) {
     await fetch(`/api/tasks/${id}`, { method: "DELETE" })
     setTasks((prev) => prev.filter((t) => t.id !== id))
-    toast.success("Eliminada")
+    toast.success(t("kanban.deleted"))
   }
 
   const columns = [
-    { id: "todo", title: "Por hacer", tasks: tasks.filter((t) => t.status === "todo") },
-    { id: "in_progress", title: "En progreso", tasks: tasks.filter((t) => t.status === "in_progress") },
-    { id: "done", title: "Hecho", tasks: tasks.filter((t) => t.status === "done") },
+    { id: "todo", title: t("kanban.col.todo"), tasks: tasks.filter((t) => t.status === "todo") },
+    { id: "in_progress", title: t("kanban.col.progress"), tasks: tasks.filter((t) => t.status === "in_progress") },
+    { id: "done", title: t("kanban.col.done"), tasks: tasks.filter((t) => t.status === "done") },
   ]
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Kanban</h1>
-          <p className="text-muted-foreground">Arrastra tareas entre columnas</p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger className={triggerClass}><Plus className="h-4 w-4" /> Nueva tarea</DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Nueva tarea</DialogTitle></DialogHeader>
-            <form onSubmit={createTask} className="space-y-4">
-              <Input name="title" placeholder="Título de la tarea" required />
-              <Select name="priority" defaultValue="medium">
-                <SelectTrigger><SelectValue placeholder="Prioridad" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Baja</SelectItem><SelectItem value="medium">Media</SelectItem><SelectItem value="high">Alta</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? "Creando..." : "Crear tarea"}</Button>
+    <div className="space-y-5">
+      <PageHeader
+        title={t("kanban.title")}
+        description={t("kanban.desc")}
+        actions={
+          <CreateDialog label={t("kanban.new")} title={t("kanban.new")} description={t("kanban.newDesc")} open={open} onOpenChange={setOpen}>
+            <form onSubmit={createTask} className="space-y-3 pt-1">
+              <FormField label={t("kanban.field.title")} htmlFor="task-title">
+                <Input id="task-title" name="title" placeholder={t("kanban.field.titlePlaceholder")} required />
+              </FormField>
+              <FormField label={t("kanban.field.priority")} htmlFor="task-priority">
+                <NativeSelect id="task-priority" name="priority" defaultValue="medium">
+                  <option value="low">{t("kanban.priority.low")}</option>
+                  <option value="medium">{t("kanban.priority.medium")}</option>
+                  <option value="high">{t("kanban.priority.high")}</option>
+                </NativeSelect>
+              </FormField>
+              <Button type="submit" className="w-full" disabled={loading}>{loading ? t("kanban.creating") : t("kanban.create")}</Button>
             </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </CreateDialog>
+        }
+      />
 
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
-        <div className="grid gap-6 md:grid-cols-3">
-          {columns.map((col) => (
-            <div key={col.id}>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-sm">{col.title}</h3>
-                <Badge variant="secondary" className="text-xs">{col.tasks.length}</Badge>
-              </div>
-              <SortableContext items={col.tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                <DroppableColumn id={col.id}>
-                  {col.tasks.map((task) => (
-                    <SortableTask
-                      key={task.id}
-                      task={task}
-                      onDelete={deleteTask}
-                      onMoveLeft={(id) => moveTask(id, "left")}
-                      onMoveRight={(id) => moveTask(id, "right")}
-                    />
-                  ))}
-                  {col.tasks.length === 0 && (
-                    <p className="text-xs text-muted-foreground text-center py-8">Arrastra tareas aquí</p>
-                  )}
-                </DroppableColumn>
-              </SortableContext>
-            </div>
-          ))}
+      {tasks.length === 0 ? (
+        <div className="rounded-lg border border-line bg-surface shadow-card">
+          <EmptyState icon={KanbanSquare} title={t("kanban.empty.title")} hint={t("kanban.empty.hint")} />
         </div>
-      </DndContext>
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
+          <div className="grid gap-4 md:grid-cols-3">
+            {columns.map((col) => (
+              <section key={col.id} aria-label={col.title}>
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <h2 className="text-sm font-medium">{col.title}</h2>
+                  <span className="tnum rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs text-muted">{col.tasks.length}</span>
+                </div>
+                <SortableContext items={col.tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+                  <DroppableColumn id={col.id}>
+                    {col.tasks.map((task) => (
+                      <SortableTask
+                        key={task.id}
+                        task={task}
+                        onDelete={deleteTask}
+                        onMoveLeft={(id) => moveTask(id, "left")}
+                        onMoveRight={(id) => moveTask(id, "right")}
+                      />
+                    ))}
+                    {col.tasks.length === 0 && (
+                      <p className="py-6 text-center text-xs text-muted">{t("kanban.drop")}</p>
+                    )}
+                  </DroppableColumn>
+                </SortableContext>
+              </section>
+            ))}
+          </div>
+        </DndContext>
+      )}
     </div>
   )
 }

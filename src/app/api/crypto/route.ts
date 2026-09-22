@@ -1,20 +1,13 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { cryptoSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  return NextResponse.json(await prisma.cryptoHolding.findMany({ where: { organizationId: user.activeOrgId }, orderBy: { symbol: "asc" } }))
-}
+export const GET = withOrg(async ({ orgId }) => {
+  return NextResponse.json(await prisma.cryptoHolding.findMany({ where: { organizationId: orgId }, orderBy: { symbol: "asc" } }))
+})
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const d = await req.json()
-  return NextResponse.json(await prisma.cryptoHolding.create({ data: { ...d, organizationId: user.activeOrgId } }), { status: 201 })
-}
+export const POST = withOrg(async ({ orgId }, req) => {
+  const data = await parseBody(req, cryptoSchema)
+  return NextResponse.json(await prisma.cryptoHolding.create({ data: { ...data, organizationId: orgId } }), { status: 201 })
+})

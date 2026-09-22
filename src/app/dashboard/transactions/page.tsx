@@ -5,6 +5,9 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { TransactionTable } from "@/components/transactions/transaction-table"
 import { AddTransactionButton } from "@/components/transactions/add-transaction-button"
+import { ImportCsvDialog } from "@/components/transactions/import-csv-dialog"
+import { PageHeader } from "@/components/finance/primitives"
+import { getT } from "@/lib/i18n-server"
 import { Tag } from "lucide-react"
 
 export default async function TransactionsPage() {
@@ -15,7 +18,7 @@ export default async function TransactionsPage() {
   const orgId = user.activeOrgId
 
   const [transactions, accounts, categories] = await Promise.all([
-    prisma.transaction.findMany({ where: { organizationId: orgId }, include: { category: true, account: true, project: true }, orderBy: { date: "desc" } }),
+    prisma.transaction.findMany({ where: { organizationId: orgId }, include: { category: true, account: true, project: true, transferAccount: { select: { id: true, name: true } } }, orderBy: { date: "desc" } }),
     prisma.account.findMany({ where: { organizationId: orgId } }),
     prisma.category.findMany({ where: { organizationId: orgId } }),
   ])
@@ -28,24 +31,28 @@ export default async function TransactionsPage() {
     projectId: t.projectId, tags: t.tags,
     category: t.category ? { id: t.category.id, name: t.category.name, type: t.category.type, color: t.category.color } : null,
     account: { id: t.account.id, name: t.account.name },
+    transferAccount: t.transferAccount ? { id: t.transferAccount.id, name: t.transferAccount.name } : null,
     project: t.project ? { id: t.project.id, name: t.project.name } : null,
   }))
 
+  const t = await getT()
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Transacciones</h1>
-          <p className="text-muted-foreground">Gestiona tus ingresos y gastos</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/dashboard/categories">
-            <Button variant="outline" size="sm" className="gap-1"><Tag className="h-3.5 w-3.5" /> Categorías</Button>
-          </Link>
-          <AddTransactionButton accounts={plainAccounts} categories={plainCategories} />
-        </div>
-      </div>
-      <TransactionTable transactions={plainTransactions} accounts={plainAccounts} categories={plainCategories} currency={user.activeOrg.currency} />
+    <div className="animate-rise space-y-4">
+      <PageHeader
+        title={t("tx.title")}
+        description={t("tx.desc")}
+        actions={
+          <>
+            <Link href="/dashboard/categories">
+              <Button variant="outline" size="sm" className="gap-1.5"><Tag className="h-3.5 w-3.5" /> {t("tx.categories")}</Button>
+            </Link>
+            <ImportCsvDialog accounts={plainAccounts} />
+            <AddTransactionButton accounts={plainAccounts} categories={plainCategories} />
+          </>
+        }
+      />
+      <TransactionTable transactions={plainTransactions} currency={user.activeOrg.currency} />
     </div>
   )
 }

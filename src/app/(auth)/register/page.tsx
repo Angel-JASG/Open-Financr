@@ -4,14 +4,17 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { AuthShell } from "../auth-shell"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { useT } from "@/components/i18n-provider"
 import { toast } from "sonner"
 
 export default function RegisterPage() {
   const router = useRouter()
+  const t = useT()
   const [loading, setLoading] = useState(false)
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -32,61 +35,66 @@ export default function RegisterPage() {
     setLoading(false)
 
     if (res.ok) {
-      toast.success("Cuenta creada. Ahora inicia sesión.")
-      router.push("/login")
+      const data = await res.json()
+      setRecoveryCode(data.recoveryCode)
     } else {
       const data = await res.json()
-      toast.error(data.error || "Error al crear cuenta")
+      toast.error(data.error || t("auth.register.error"))
     }
   }
 
+  if (recoveryCode) {
+    return (
+      <AuthShell
+        title={t("auth.register.recoveryTitle")}
+        description={t("auth.register.recoveryDesc")}
+      >
+        <div className="space-y-3.5">
+          <p className="tnum rounded-lg border border-line bg-background px-3 py-2.5 text-center font-mono text-lg tracking-wider">{recoveryCode}</p>
+          <Button
+            className="w-full"
+            onClick={() => {
+              navigator.clipboard?.writeText(recoveryCode)
+              toast.success(t("auth.register.copied"))
+            }}
+            variant="outline"
+          >
+            {t("auth.register.copy")}
+          </Button>
+          <Button className="w-full" onClick={() => router.push("/login")}>
+            {t("auth.register.saved")}
+          </Button>
+        </div>
+      </AuthShell>
+    )
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/50 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Crear cuenta</CardTitle>
-          <CardDescription>Comienza a gestionar tus finanzas</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Nombre</Label>
-              <Input id="name" name="name" placeholder="Tu nombre" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" placeholder="tu@email.com" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" name="password" type="password" required minLength={6} />
-            </div>
-            <div className="space-y-2">
-              <Label>Tipo de perfil</Label>
-              <Select name="profileType" defaultValue="personal">
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecciona" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="personal">Personal</SelectItem>
-                  <SelectItem value="business">Empresa</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-2">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Creando..." : "Crear cuenta"}
-            </Button>
-            <p className="text-sm text-muted-foreground text-center">
-              ¿Ya tienes cuenta?{" "}
-              <a href="/login" className="text-primary hover:underline">
-                Inicia sesión
-              </a>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+    <AuthShell
+      title={t("auth.register.title")}
+      description={t("auth.register.desc")}
+      footer={<>{t("auth.register.haveAccount")} <a href="/login" className="font-medium text-primary hover:underline">{t("auth.register.login")}</a></>}
+    >
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <FormField label={t("auth.register.name")} htmlFor="name">
+          <Input id="name" name="name" placeholder={t("auth.register.namePlaceholder")} required autoComplete="name" className="border-line bg-surface" />
+        </FormField>
+        <FormField label={t("auth.field.email")} htmlFor="email">
+          <Input id="email" name="email" type="email" placeholder="tu@email.com" required autoComplete="email" className="border-line bg-surface" />
+        </FormField>
+        <FormField label={t("auth.field.password")} htmlFor="password" hint={t("auth.register.passwordHint")}>
+          <Input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" className="border-line bg-surface" />
+        </FormField>
+        <FormField label={t("auth.register.profileType")} htmlFor="profileType">
+          <NativeSelect name="profileType" id="profileType" defaultValue="personal">
+            <option value="personal">{t("auth.register.personal")}</option>
+            <option value="business">{t("auth.register.business")}</option>
+          </NativeSelect>
+        </FormField>
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? t("auth.register.submitting") : t("auth.register.submit")}
+        </Button>
+      </form>
+    </AuthShell>
   )
 }

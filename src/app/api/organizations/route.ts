@@ -1,13 +1,11 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { organizationSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
+export const GET = withOrg(async ({ userId }) => {
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: userId },
     include: {
       memberships: {
         include: { organization: { include: { _count: { select: { members: true } } } } },
@@ -22,31 +20,23 @@ export async function GET() {
     memberships: user.memberships,
     active: user.activeOrg,
   })
-}
+})
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const { name, type } = await req.json()
+export const POST = withOrg(async ({ userId }, req) => {
+  const { name, type } = await parseBody(req, organizationSchema)
 
   const org = await prisma.organization.create({
     data: {
       name,
       type: type || "personal",
-      members: {
-        create: {
-          userId: session.user.id,
-          role: "owner",
-        },
-      },
+      members: { create: { userId, role: "owner" } },
     },
   })
 
   await prisma.user.update({
-    where: { id: session.user.id },
+    where: { id: userId },
     data: { activeOrgId: org.id },
   })
 
   return NextResponse.json(org, { status: 201 })
-}
+})

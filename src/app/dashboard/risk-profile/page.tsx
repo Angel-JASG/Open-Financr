@@ -2,42 +2,48 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/finance/primitives"
+import { useT } from "@/components/i18n-provider"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
+
+const QUESTIONS = [
+  { q: "risk.q1", opts: ["risk.q1.o1", "risk.q1.o2", "risk.q1.o3", "risk.q1.o4"] },
+  { q: "risk.q2", opts: ["risk.q2.o1", "risk.q2.o2", "risk.q2.o3", "risk.q2.o4"] },
+  { q: "risk.q3", opts: ["risk.q3.o1", "risk.q3.o2", "risk.q3.o3", "risk.q3.o4"] },
+  { q: "risk.q4", opts: ["risk.q4.o1", "risk.q4.o2", "risk.q4.o3", "risk.q4.o4"] },
+  { q: "risk.q5", opts: ["risk.q5.o1", "risk.q5.o2", "risk.q5.o3", "risk.q5.o4"] },
+] as const
+
+const PROFILE_KEYS = {
+  conservative: { label: "risk.profile.conservative", rec: "risk.rec.conservative" },
+  moderate: { label: "risk.profile.moderate", rec: "risk.rec.moderate" },
+  aggressive: { label: "risk.profile.aggressive", rec: "risk.rec.aggressive" },
+} as const
 
 export default function RiskProfilePage() {
   const router = useRouter()
+  const t = useT()
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<number[]>([0, 0, 0, 0, 0])
   const [saving, setSaving] = useState(false)
-
-  const questions = [
-    { q: "¿Cuál es tu horizonte de inversión?", opts: ["Menos de 1 año", "1-3 años", "3-10 años", "Más de 10 años"] },
-    { q: "Si tu inversión cae 20% en un mes, ¿qué haces?", opts: ["Vendo todo", "Vendo una parte", "No hago nada", "Compro más"] },
-    { q: "¿Qué % de tus ingresos ahorras mensualmente?", opts: ["Menos del 5%", "5-15%", "15-30%", "Más del 30%"] },
-    { q: "¿Tienes fondo de emergencia?", opts: ["No tengo", "Menos de 1 mes", "1-3 meses", "Más de 3 meses"] },
-    { q: "¿Qué tan estable es tu ingreso?", opts: ["Muy inestable", "Variable", "Estable", "Muy estable + inversiones"] },
-  ]
 
   function answer(val: number) {
     const next = [...answers]
     next[step] = val
     setAnswers(next)
-    if (step < questions.length - 1) setStep(step + 1)
+    if (step < QUESTIONS.length - 1) setStep(step + 1)
   }
 
   const total = answers.reduce((s, v) => s + v, 0)
-  const max = (questions.length - 1) * 3
+  const max = (QUESTIONS.length - 1) * 3
   const score = Math.round((total / max) * 100)
 
-  let profile = "moderate"
-  let profileLabel = "Moderado"
-  let recommendation = ""
-  if (score <= 35) { profile = "conservative"; profileLabel = "Conservador"; recommendation = "Enfócate en renta fija (CETES, bonos, SOFIPOS). Construye tu fondo de emergencia primero. Máximo 20% en renta variable." }
-  else if (score <= 65) { profile = "moderate"; profileLabel = "Moderado"; recommendation = "Balance 50/50 entre renta fija y variable. Invierte en ETFs diversificados (S&P 500). Mantén 3-6 meses de fondo de emergencia." }
-  else { profile = "aggressive"; profileLabel = "Arriesgado"; recommendation = "Puedes tener hasta 80% en renta variable (acciones, ETFs, crypto). Diversifica entre sectores. Mantén al menos 3 meses de fondo." }
+  const profile = score <= 35 ? "conservative" : score <= 65 ? "moderate" : "aggressive"
+  const profileLabel = t(PROFILE_KEYS[profile].label)
+  const recommendation = t(PROFILE_KEYS[profile].rec)
 
   async function saveProfile() {
     setSaving(true)
@@ -47,49 +53,63 @@ export default function RiskProfilePage() {
       headers: { "Content-Type": "application/json" },
     })
     setSaving(false)
-    if (res.ok) { toast.success(`Perfil ${profileLabel} guardado`); router.refresh() }
-    else toast.error("Error")
+    if (res.ok) { toast.success(t("risk.saved", { profile: profileLabel })); router.refresh() }
+    else toast.error(t("risk.error"))
   }
 
-  if (step < questions.length - 1 || answers[step] === 0) {
+  if (step < QUESTIONS.length - 1 || answers[step] === 0) {
+    const current = QUESTIONS[step]
     return (
-      <div className="max-w-xl mx-auto space-y-6 py-8">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Perfil de Inversionista</h1>
-          <p className="text-muted-foreground">Pregunta {step + 1} de {questions.length}</p>
+      <div className="animate-rise mx-auto max-w-xl space-y-4 py-4">
+        <PageHeader
+          title={t("risk.title")}
+          description={t("risk.question", { n: step + 1, total: QUESTIONS.length })}
+        />
+        <div className="h-1.5 w-full rounded-full bg-muted-faint" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={QUESTIONS.length} aria-label={t("risk.progressAria")}>
+          <div className="h-1.5 rounded-full bg-primary transition-all" style={{ width: `${((step + 1) / QUESTIONS.length) * 100}%` }} />
         </div>
-        <div className="w-full h-2 bg-muted rounded-full">
-          <div className="h-2 bg-primary rounded-full transition-all" style={{ width: `${((step + 1) / questions.length) * 100}%` }} />
-        </div>
-        <Card>
-          <CardHeader><CardTitle className="text-lg">{questions[step].q}</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {questions[step].opts.map((opt, i) => (
-              <Button key={i} variant="outline" className="w-full justify-start text-left h-auto py-3" onClick={() => answer(i)}>
-                {opt}
-              </Button>
+        <section aria-label={t(current.q)} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+          <h2 className="text-[15px] font-semibold tracking-tight">{t(current.q)}</h2>
+          <div className="mt-3 grid gap-2" role="group" aria-label={t("risk.optionsAria")}>
+            {current.opts.map((opt, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => answer(i)}
+                className="rounded-md border border-line bg-surface px-3 py-2.5 text-left text-sm transition-colors hover:border-muted hover:bg-hover"
+              >
+                {t(opt)}
+              </button>
             ))}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     )
   }
 
   return (
-    <div className="max-w-xl mx-auto space-y-6 py-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Tu perfil: {profileLabel}</h1>
-        <p className="text-muted-foreground">Score: {score}/100</p>
-      </div>
-      <Card className="border-2 border-primary">
-        <CardHeader><CardTitle>Recomendación personalizada</CardTitle></CardHeader>
-        <CardContent>
-          <p className="text-sm leading-relaxed">{recommendation}</p>
-        </CardContent>
-      </Card>
+    <div className="animate-rise mx-auto max-w-xl space-y-4 py-4">
+      <PageHeader
+        title={t("risk.resultTitle", { profile: profileLabel })}
+        description={t("risk.resultDesc")}
+        actions={
+          <Badge className={cn(
+            "border-0",
+            profile === "conservative" && "bg-info-soft text-info",
+            profile === "moderate" && "bg-primary-soft text-primary",
+            profile === "aggressive" && "bg-warning-soft text-warning",
+          )}>
+            <span className="tnum">{score}/100</span>
+          </Badge>
+        }
+      />
+      <section aria-label={t("risk.recommendationAria")} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+        <h2 className="text-sm font-semibold tracking-tight">{t("risk.recommendation")}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">{recommendation}</p>
+      </section>
       <div className="flex gap-2">
-        <Button onClick={saveProfile} disabled={saving} className="flex-1">{saving ? "Guardando..." : "Guardar perfil"}</Button>
-        <Button variant="outline" onClick={() => { setStep(0); setAnswers([0, 0, 0, 0, 0]) }}>Reiniciar</Button>
+        <Button onClick={saveProfile} disabled={saving} className="flex-1">{saving ? t("risk.saving") : t("risk.save")}</Button>
+        <Button variant="outline" onClick={() => { setStep(0); setAnswers([0, 0, 0, 0, 0]) }}>{t("risk.reset")}</Button>
       </div>
     </div>
   )

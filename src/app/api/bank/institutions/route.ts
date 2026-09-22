@@ -18,7 +18,8 @@ export async function GET(req: Request) {
       return NextResponse.json(institutions.filter((i) => i.country === country || i.country === "*"))
     }
     return NextResponse.json(institutions)
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 502 })
+  } catch (e) {
+    console.error("institutions error:", e)
+    return NextResponse.json({ error: "No se pudo obtener la lista de instituciones" }, { status: 502 })
   }
 }

@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Construction } from "lucide-react"
+import { useT } from "@/components/i18n-provider"
 
 interface Props {
   title: string
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function ComingSoon({ title, description }: Props) {
+  const t = useT()
   return (
     <div className="space-y-6">
       <div>
@@ -19,9 +21,9 @@ export function ComingSoon({ title, description }: Props) {
         <CardContent className="py-16 text-center space-y-4">
           <Construction className="h-12 w-12 mx-auto text-muted-foreground" />
           <div>
-            <p className="text-lg font-medium">Próximamente</p>
+            <p className="text-lg font-medium">{t("cs.soon")}</p>
             <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-              Estamos trabajando en esta funcionalidad. Vuelve pronto para ver las novedades.
+              {t("cs.hint")}
             </p>
           </div>
         </CardContent>

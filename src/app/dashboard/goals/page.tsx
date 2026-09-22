@@ -1,18 +1,19 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Progress } from "@/components/ui/progress"
-import { formatCurrency } from "@/lib/utils"
-import { Plus, Trash2, Edit2, Target, PiggyBank, TrendingUp, Calculator } from "lucide-react"
+import { Target, PiggyBank, TrendingUp, Pencil } from "lucide-react"
 import { toast } from "sonner"
 import { SimulatorWidget } from "@/components/simulator-widget"
+import { PageHeader, EmptyState } from "@/components/finance/primitives"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { ConfirmDelete } from "@/components/finance/confirm-delete"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { useT } from "@/components/i18n-provider"
 
 interface Goal {
   id: string
@@ -24,12 +25,15 @@ interface Goal {
   createdAt: string
 }
 
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
 const GOAL_ICONS: Record<string, typeof Target> = { savings: PiggyBank, investment: TrendingUp, debt: Target }
-const GOAL_LABELS: Record<string, string> = { savings: "Ahorro", investment: "Inversión", debt: "Deuda" }
+const GOAL_LABEL_KEYS = {
+  savings: "goals.type.savings",
+  investment: "goals.type.investment",
+  debt: "goals.type.debt",
+} as const
 
 export default function GoalsPage() {
-  const router = useRouter()
+  const t = useT()
   const [goals, setGoals] = useState<Goal[]>([])
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Goal | null>(null)
@@ -70,65 +74,76 @@ export default function GoalsPage() {
     const method = editing ? "PUT" : "POST"
     const res = await fetch(url, { method, body: JSON.stringify(payload), headers: { "Content-Type": "application/json" } })
     if (res.ok) {
-      toast.success(editing ? "Meta actualizada" : "Meta creada")
+      toast.success(editing ? t("goals.updated") : t("goals.created"))
       setOpen(false)
       resetForm()
       const updated = await fetch("/api/goals").then((r) => r.json())
       setGoals(updated)
-    } else toast.error("Error al guardar")
+    } else toast.error(t("goals.error"))
   }
 
   async function deleteGoal(id: string) {
     const res = await fetch(`/api/goals/${id}`, { method: "DELETE" })
-    if (res.ok) { toast.success("Eliminado"); setGoals((p) => p.filter((g) => g.id !== id)) }
-    else toast.error("Error")
+    if (res.ok) setGoals((p) => p.filter((g) => g.id !== id))
+    return res
   }
 
   function daysUntil(dateStr: string | null) {
     if (!dateStr) return null
-    const days = Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000)
-    return days
+    return Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000)
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Metas financieras</h1>
-          <p className="text-muted-foreground">Visualiza y gestiona tus objetivos de ahorro, inversión y deuda</p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger className={triggerClass} onClick={() => { resetForm(); setOpen(true) }}><Plus className="h-4 w-4" /> Nueva meta</DialogTrigger>
-          <DialogContent className="sm:max-w-[480px]">
-            <DialogHeader><DialogTitle>{editing ? "Editar meta" : "Nueva meta"}</DialogTitle></DialogHeader>
+      <PageHeader
+        title={t("goals.title")}
+        description={t("goals.desc")}
+        actions={
+          <CreateDialog
+            label={t("goals.new")}
+            title={editing ? t("goals.edit") : t("goals.new")}
+            description={t("goals.newDesc")}
+            open={open}
+            onOpenChange={(v) => { setOpen(v); if (!v) resetForm() }}
+          >
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2"><Label>Nombre</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Fondo de emergencia, Auto nuevo, etc." required /></div>
+              <FormField label={t("goals.field.name")} htmlFor="goal-name">
+                <Input id="goal-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("goals.field.namePlaceholder")} required className="border-line bg-surface" />
+              </FormField>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Meta ($)</Label><Input value={form.targetAmount} onChange={(e) => setForm({ ...form, targetAmount: e.target.value })} type="number" step="0.01" required /></div>
-                <div className="space-y-2"><Label>Progreso actual ($)</Label><Input value={form.currentAmount} onChange={(e) => setForm({ ...form, currentAmount: e.target.value })} type="number" step="0.01" required /></div>
+                <FormField label={t("goals.field.target")} htmlFor="goal-target">
+                  <Input id="goal-target" value={form.targetAmount} onChange={(e) => setForm({ ...form, targetAmount: e.target.value })} type="number" step="0.01" placeholder="50,000" required className="border-line bg-surface" />
+                </FormField>
+                <FormField label={t("goals.field.current")} htmlFor="goal-current">
+                  <Input id="goal-current" value={form.currentAmount} onChange={(e) => setForm({ ...form, currentAmount: e.target.value })} type="number" step="0.01" placeholder="0" required className="border-line bg-surface" />
+                </FormField>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Tipo</Label>
-                  <select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                    <option value="savings">Ahorro</option>
-                    <option value="investment">Inversión</option>
-                    <option value="debt">Pago de deuda</option>
-                  </select>
-                </div>
-                <div className="space-y-2"><Label>Fecha límite</Label><Input value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} type="date" /></div>
+                <FormField label={t("goals.field.type")} htmlFor="goal-type">
+                  <NativeSelect id="goal-type" value={form.type} onChange={(v) => setForm({ ...form, type: v })}>
+                    <option value="savings">{t("goals.type.savings")}</option>
+                    <option value="investment">{t("goals.type.investment")}</option>
+                    <option value="debt">{t("goals.type.debt")}</option>
+                  </NativeSelect>
+                </FormField>
+                <FormField label={t("goals.field.deadline")} htmlFor="goal-deadline">
+                  <Input id="goal-deadline" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} type="date" className="border-line bg-surface" />
+                </FormField>
               </div>
-              <Button type="submit" className="w-full">{editing ? "Guardar cambios" : "Crear meta"}</Button>
+              <Button type="submit" className="w-full">{editing ? t("goals.save") : t("goals.create")}</Button>
             </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </CreateDialog>
+        }
+      />
 
       {goals.length === 0 ? (
-        <Card><CardContent className="py-16 text-center text-muted-foreground">
-          <Target className="h-12 w-12 mx-auto mb-4 opacity-50" />
-          <p>Sin metas configuradas.</p>
-          <p className="text-sm mt-1">Crea tu primera meta para empezar a visualizar tu progreso.</p>
-        </CardContent></Card>
+        <div className="rounded-lg border border-line bg-surface shadow-card">
+          <EmptyState
+            icon={Target}
+            title={t("goals.empty.title")}
+            hint={t("goals.empty.hint")}
+          />
+        </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {goals.map((g) => {
@@ -136,46 +151,54 @@ export default function GoalsPage() {
             const remaining = g.targetAmount - g.currentAmount
             const dLeft = daysUntil(g.deadline)
             const Icon = GOAL_ICONS[g.type] || Target
+            const complete = remaining <= 0
+            const barTone = complete ? "bg-income" : progress > 80 ? "bg-warning" : "bg-income"
+            const typeLabel = GOAL_LABEL_KEYS[g.type as keyof typeof GOAL_LABEL_KEYS]
             return (
-              <Card key={g.id} className="relative overflow-hidden">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-muted-foreground" />
-                      <CardTitle className="text-sm font-medium">{g.name}</CardTitle>
-                    </div>
-                    <Badge variant="outline" className="text-[10px]">{GOAL_LABELS[g.type] || g.type}</Badge>
+              <article key={g.id} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary">
+                      <Icon className="h-3.5 w-3.5" aria-hidden />
+                    </span>
+                    <h2 className="truncate text-sm font-medium">{g.name}</h2>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div>
-                    <div className="flex items-baseline justify-between mb-1">
-                      <span className="text-2xl font-bold">{formatCurrency(g.currentAmount)}</span>
-                      <span className="text-xs text-muted-foreground">de {formatCurrency(g.targetAmount)}</span>
-                    </div>
-                    <Progress value={progress} className="h-2" />
-                    <div className="flex justify-between mt-1 text-xs text-muted-foreground">
-                      <span>{progress.toFixed(0)}%</span>
-                      <span>Faltan {formatCurrency(remaining)}</span>
-                    </div>
+                  <Badge variant="outline" className="shrink-0 text-[10px]">{typeLabel ? t(typeLabel) : g.type}</Badge>
+                </div>
+
+                <div className="mt-3">
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                    <CurrencyDisplay value={g.currentAmount} className="text-2xl font-semibold" />
+                    <span className="tnum text-xs text-muted">{t("goals.of")} <CurrencyDisplay value={g.targetAmount} className="text-xs font-normal" /></span>
                   </div>
-                  {dLeft !== null && (
-                    <p className={`text-xs ${dLeft < 0 ? "text-red-500" : dLeft < 30 ? "text-amber-500" : "text-muted-foreground"}`}>
-                      {dLeft < 0 ? `Venció hace ${Math.abs(dLeft)} días` : `${dLeft} días restantes`}
-                    </p>
-                  )}
-                  <div className="flex gap-2 pt-1">
-                    <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={() => openEdit(g)}><Edit2 className="h-3 w-3" /> Editar</Button>
-                    <Button variant="ghost" size="sm" className="h-8 gap-1 text-red-600 hover:text-red-700" onClick={() => deleteGoal(g.id)}><Trash2 className="h-3 w-3" /> Eliminar</Button>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted-faint" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100} aria-label={t("goals.progressAria", { name: g.name })}>
+                    <div className={`h-2 rounded-full transition-all ${barTone}`} style={{ width: `${progress}%` }} />
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="tnum mt-1 flex justify-between text-xs text-muted">
+                    <span>{progress.toFixed(0)}%</span>
+                    <span>{complete ? t("goals.done") : <>{t("goals.remaining")} <CurrencyDisplay value={remaining} className="text-xs font-normal" /></>}</span>
+                  </div>
+                </div>
+
+                {dLeft !== null && (
+                  <p className={`mt-2 text-xs ${dLeft < 0 ? "text-danger" : dLeft < 30 ? "text-warning" : "text-muted"}`}>
+                    {dLeft < 0 ? t("goals.overdue", { n: Math.abs(dLeft) }) : dLeft === 0 ? t("goals.dueToday") : t("goals.daysLeft", { n: dLeft })}
+                  </p>
+                )}
+
+                <div className="mt-2 flex items-center gap-1 border-t border-soft pt-2">
+                  <Button variant="ghost" size="sm" className="h-8 gap-1.5" onClick={() => openEdit(g)} aria-label={t("goals.editAria", { name: g.name })}>
+                    <Pencil className="h-3 w-3" aria-hidden /> {t("goals.edit")}
+                  </Button>
+                  <ConfirmDelete name={g.name} onConfirm={() => deleteGoal(g.id)} />
+                </div>
+              </article>
             )
           })}
         </div>
       )}
 
-      <div className="pt-4">
+      <div className="pt-2">
         <SimulatorWidget />
       </div>
     </div>

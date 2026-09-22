@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { withOrg } from "@/lib/api"
 
 // ponytail: simulated bank connection for demo purposes
 // In production, this would connect to real bank APIs (Plaid, Belvo, etc.)
@@ -21,17 +21,14 @@ const MOCK_TRANSACTIONS = [
   { id: "tx5", date: new Date(Date.now() - 432000000).toISOString(), description: "Netflix mensual", amount: 219, type: "expense", bank: "Santander" },
 ]
 
-export async function GET() {
+export const GET = withOrg(async () => {
   if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {
     return NextResponse.json({ error: "Demo mode disabled" }, { status: 404 })
   }
-
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   return NextResponse.json({
     accounts: MOCK_ACCOUNTS,
     recentTransactions: MOCK_TRANSACTIONS,
     totalBalance: MOCK_ACCOUNTS.reduce((s, a) => s + a.balance, 0),
   })
-}
+})

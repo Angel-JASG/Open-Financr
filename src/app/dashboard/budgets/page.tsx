@@ -2,28 +2,35 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Trash2 } from "lucide-react"
-import { formatCurrency } from "@/lib/utils"
+import { Wallet } from "lucide-react"
 import { toast } from "sonner"
-
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
+import { PageHeader, SectionHeader, EmptyState } from "@/components/finance/primitives"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { ConfirmDelete } from "@/components/finance/confirm-delete"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { useT, useLocale } from "@/components/i18n-provider"
 
 type Budget = { id: string; amount: string; month: number; year: number; categoryId: string | null; category: { id: string; name: string; color: string } | null; actual: number }
 type Category = { id: string; name: string; type: string }
 
 export default function BudgetsPage() {
   const router = useRouter()
+  const t = useT()
+  const locale = useLocale()
   const [budgets, setBudgets] = useState<Budget[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const now = new Date()
+
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const name = new Intl.DateTimeFormat(locale, { month: "long" }).format(new Date(2020, i, 1))
+    return name.charAt(0).toUpperCase() + name.slice(1)
+  })
 
   useEffect(() => {
     fetch("/api/budgets").then((r) => r.json()).then(setBudgets)
@@ -44,84 +51,105 @@ export default function BudgetsPage() {
       headers: { "Content-Type": "application/json" },
     })
     setLoading(false)
-    if (res.ok) { toast.success("Presupuesto creado"); setOpen(false); router.refresh() } else toast.error("Error")
+    if (res.ok) { toast.success(t("budgets.created")); setOpen(false); router.refresh() } else toast.error(t("budgets.error"))
   }
 
-  async function deleteBudget(id: string) { await fetch(`/api/budgets/${id}`, { method: "DELETE" }); router.refresh() }
+  async function deleteBudget(id: string) { return fetch(`/api/budgets/${id}`, { method: "DELETE" }) }
 
   const expenseCats = categories.filter((c) => c.type === "expense")
   const currentMonthBudgets = budgets.filter((b) => b.month === now.getMonth() + 1 && b.year === now.getFullYear())
+  const monthLabel = now.toLocaleDateString(locale, { month: "long", year: "numeric" })
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Presupuestos</h1>
-          <p className="text-muted-foreground">Controla tus gastos por categoría</p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger className={triggerClass}><Plus className="h-4 w-4" /> Nuevo presupuesto</DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Nuevo presupuesto</DialogTitle></DialogHeader>
+      <PageHeader
+        title={t("budgets.title")}
+        description={t("budgets.desc")}
+        actions={
+          <CreateDialog
+            label={t("budgets.new")}
+            title={t("budgets.new")}
+            description={t("budgets.newDesc")}
+            open={open}
+            onOpenChange={setOpen}
+          >
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2"><Label>Monto</Label><Input name="amount" type="number" step="0.01" required /></div>
+              <FormField label={t("budgets.field.amount")} htmlFor="budget-amount">
+                <Input id="budget-amount" name="amount" type="number" step="0.01" placeholder="5,000" required className="border-line bg-surface" />
+              </FormField>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Mes</Label>
-                  <select name="month" defaultValue={now.getMonth() + 1} className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm">
-                    {["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"].map((n, i) => <option key={i} value={i + 1}>{n}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-2"><Label>Año</Label><Input name="year" type="number" defaultValue={now.getFullYear()} required /></div>
+                <FormField label={t("budgets.field.month")} htmlFor="budget-month">
+                  <NativeSelect id="budget-month" name="month" defaultValue={String(now.getMonth() + 1)}>
+                    {months.map((n, i) => <option key={i} value={i + 1}>{n}</option>)}
+                  </NativeSelect>
+                </FormField>
+                <FormField label={t("budgets.field.year")} htmlFor="budget-year">
+                  <Input id="budget-year" name="year" type="number" defaultValue={now.getFullYear()} required className="border-line bg-surface" />
+                </FormField>
               </div>
-              <div className="space-y-2"><Label>Categoría</Label>
-                <select name="categoryId" className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm">
-                  <option value="">Sin categoría (presupuesto general)</option>
+              <FormField label={t("budgets.field.category")} htmlFor="budget-category">
+                <NativeSelect id="budget-category" name="categoryId" defaultValue="">
+                  <option value="">{t("budgets.field.general")}</option>
                   {expenseCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? "Creando..." : "Crear presupuesto"}</Button>
+                </NativeSelect>
+              </FormField>
+              <Button type="submit" className="w-full" disabled={loading}>{loading ? t("budgets.creating") : t("budgets.create")}</Button>
             </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </CreateDialog>
+        }
+      />
 
-      <Card>
-        <CardHeader><CardTitle>Presupuesto {now.toLocaleDateString("es-MX", { month: "long", year: "numeric" })}</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
-          {currentMonthBudgets.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">Sin presupuestos este mes. Crea uno para empezar.</p>
-          ) : (
-            currentMonthBudgets.map((b) => {
+      <section className="rounded-lg border border-line bg-surface shadow-card">
+        <div className="px-4 pt-4">
+          <SectionHeader
+            title={t("budgets.section", { month: monthLabel })}
+            description={currentMonthBudgets.length > 0 ? (currentMonthBudgets.length === 1 ? t("budgets.countOne", { n: currentMonthBudgets.length }) : t("budgets.countMany", { n: currentMonthBudgets.length })) : undefined}
+          />
+        </div>
+        {currentMonthBudgets.length === 0 ? (
+          <EmptyState
+            icon={Wallet}
+            title={t("budgets.empty.title")}
+            hint={t("budgets.empty.hint")}
+          />
+        ) : (
+          <ul className="mt-2 divide-y divide-soft px-4 pb-2">
+            {currentMonthBudgets.map((b) => {
               const budgetAmount = Number(b.amount)
               const actual = b.actual || 0
               const percent = budgetAmount > 0 ? Math.min(100, (actual / budgetAmount) * 100) : 0
               const overBudget = actual > budgetAmount
+              const barTone = overBudget ? "bg-danger" : percent > 80 ? "bg-warning" : "bg-income"
+              const name = b.category?.name || t("budgets.general")
               return (
-                <div key={b.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      {b.category && <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: b.category.color }} />}
-                      <span>{b.category?.name || "General"}</span>
+                <li key={b.id} className="space-y-1.5 py-3">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {b.category && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: b.category.color }} aria-hidden />}
+                      <span className="truncate font-medium">{name}</span>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className={`text-xs ${overBudget ? "text-red-600 font-semibold" : "text-muted-foreground"}`}>
-                        {formatCurrency(actual)} / {formatCurrency(budgetAmount)}
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="tnum text-xs text-muted">
+                        <CurrencyDisplay value={actual} tone={overBudget ? "danger" : "neutral"} className="text-xs font-normal" />
+                        {" / "}
+                        <CurrencyDisplay value={budgetAmount} className="text-xs font-normal" />
                       </span>
-                      <span className={`text-xs font-bold ${overBudget ? "text-red-600" : "text-emerald-600"}`}>
+                      <span className={`tnum text-xs font-semibold ${overBudget ? "text-danger" : percent > 80 ? "text-warning" : "text-income"}`}>
                         {percent.toFixed(0)}%
                       </span>
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => deleteBudget(b.id)}><Trash2 className="h-3 w-3" /></Button>
+                      <ConfirmDelete name={name} onConfirm={() => deleteBudget(b.id)} />
                     </div>
                   </div>
-                  <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
-                    <div className={`h-2.5 rounded-full transition-all ${overBudget ? "bg-red-500" : percent > 80 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${percent}%` }} />
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted-faint" role="progressbar" aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} aria-label={t("budgets.progressAria", { name })}>
+                    <div className={`h-2 rounded-full transition-all ${barTone}`} style={{ width: `${percent}%` }} />
                   </div>
-                </div>
+                  {overBudget && <p className="text-xs text-danger">{t("budgets.over")}</p>}
+                </li>
               )
-            })
-          )}
-        </CardContent>
-      </Card>
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

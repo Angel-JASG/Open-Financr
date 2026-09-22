@@ -1,9 +1,11 @@
-import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { parseBody, handleApiError } from "@/lib/api"
+import { tokenSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
 export async function POST(req: Request) {
   try {
-    const { token } = await req.json()
+    const { token } = await parseBody(req, tokenSchema)
 
     const invitation = await prisma.invitation.findUnique({ where: { token } })
     if (!invitation || new Date(invitation.expiresAt) < new Date()) {
@@ -14,7 +16,7 @@ export async function POST(req: Request) {
       organizationId: invitation.organizationId,
       role: invitation.role,
     })
-  } catch {
-    return NextResponse.json({ error: "Error" }, { status: 500 })
+  } catch (e) {
+    return handleApiError(e)
   }
 }

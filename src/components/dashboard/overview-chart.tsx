@@ -1,74 +1,73 @@
 "use client"
 
 import { useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AreaChart, Area, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts"
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts"
 import { formatCurrency } from "@/lib/utils"
 import { TrendingUp, BarChart3 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { ChartCard, chartTooltipStyle, chartGridProps, chartAxisProps, C } from "@/components/finance/chart-theme"
+import { CartesianGrid } from "recharts"
+import { useT } from "@/components/i18n-provider"
 
-interface Props {
-  data: { month: string; ingresos: number; gastos: number }[]
-  className?: string
-}
-
-export function OverviewChart({ data, className }: Props) {
-  const [chartType, setChartType] = useState<"bar" | "line">("bar")
+export function OverviewChart({ data, className }: { data: { month: string; ingresos: number; gastos: number }[]; className?: string }) {
+  const t = useT()
+  const [chartType, setChartType] = useState<"bar" | "area">("bar")
   const [range, setRange] = useState("all")
 
   const ranges = { "3m": 3, "6m": 6, "1a": 12, all: Infinity }
   const filtered = range === "all" ? data : data.slice(-ranges[range as keyof typeof ranges])
 
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle>Ingresos vs Gastos</CardTitle>
-        <div className="flex items-center gap-2">
+    <ChartCard
+      title={t("overview.title")}
+      description={t("overview.desc")}
+      className={className}
+      empty={filtered.length === 0 ? t("overview.empty") : undefined}
+      action={
+        <div className="flex items-center gap-1.5">
           <Tabs value={range} onValueChange={setRange} className="hidden sm:block">
             <TabsList className="h-7">
-              <TabsTrigger value="3m" className="text-xs px-2">3M</TabsTrigger>
-              <TabsTrigger value="6m" className="text-xs px-2">6M</TabsTrigger>
-              <TabsTrigger value="1a" className="text-xs px-2">1A</TabsTrigger>
-              <TabsTrigger value="all" className="text-xs px-2">Todo</TabsTrigger>
+              <TabsTrigger value="3m" className="px-2 text-xs">3M</TabsTrigger>
+              <TabsTrigger value="6m" className="px-2 text-xs">6M</TabsTrigger>
+              <TabsTrigger value="1a" className="px-2 text-xs">1A</TabsTrigger>
+              <TabsTrigger value="all" className="px-2 text-xs">{t("overview.all")}</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setChartType(chartType === "bar" ? "line" : "bar")}>
+          <button
+            onClick={() => setChartType(chartType === "bar" ? "area" : "bar")}
+            aria-label={chartType === "bar" ? t("overview.viewLines") : t("overview.viewBars")}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-foreground"
+          >
             {chartType === "bar" ? <BarChart3 className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
-          </Button>
+          </button>
         </div>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
+      }
+    >
+      {filtered.length > 0 && (
+        <ResponsiveContainer width="100%" height={260}>
           {chartType === "bar" ? (
-            <BarChart data={filtered}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis dataKey="month" className="text-xs" />
-              <YAxis className="text-xs" />
-              <Tooltip
-                formatter={(value: any) => formatCurrency(value as number)}
-                contentStyle={{ borderRadius: "8px", border: "1px solid hsl(var(--border))" }}
-              />
-              <Legend />
-              <Bar dataKey="ingresos" name="Ingresos" fill="#10b981" radius={[4, 4, 0, 0]} animationBegin={0} animationDuration={800} />
-              <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[4, 4, 0, 0]} animationBegin={200} animationDuration={800} />
+            <BarChart data={filtered} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid {...chartGridProps} />
+              <XAxis dataKey="month" {...chartAxisProps} />
+              <YAxis {...chartAxisProps} width={64} tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`} />
+              <Tooltip formatter={(value) => formatCurrency(value as number)} contentStyle={chartTooltipStyle} />
+              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+              <Bar dataKey="ingresos" name={t("proj.income")} fill={C.income} radius={[4, 4, 0, 0]} maxBarSize={28} animationDuration={600} />
+              <Bar dataKey="gastos" name={t("proj.expenses")} fill={C.expense} radius={[4, 4, 0, 0]} maxBarSize={28} animationDuration={600} />
             </BarChart>
           ) : (
-            <LineChart data={filtered}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis dataKey="month" className="text-xs" />
-              <YAxis className="text-xs" />
-              <Tooltip
-                formatter={(value: any) => formatCurrency(value as number)}
-                contentStyle={{ borderRadius: "8px", border: "1px solid hsl(var(--border))" }}
-              />
-              <Legend />
-              <Line type="monotone" dataKey="ingresos" name="Ingresos" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} animationBegin={0} animationDuration={1000} />
-              <Line type="monotone" dataKey="gastos" name="Gastos" stroke="#ef4444" strokeWidth={2} dot={{ r: 3 }} animationBegin={300} animationDuration={1000} />
-            </LineChart>
+            <AreaChart data={filtered} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <CartesianGrid {...chartGridProps} />
+              <XAxis dataKey="month" {...chartAxisProps} />
+              <YAxis {...chartAxisProps} width={64} tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`} />
+              <Tooltip formatter={(value) => formatCurrency(value as number)} contentStyle={chartTooltipStyle} />
+              <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+              <Area type="monotone" dataKey="ingresos" name={t("proj.income")} stroke={C.income} fill={C.income} fillOpacity={0.12} strokeWidth={2} dot={false} animationDuration={600} />
+              <Area type="monotone" dataKey="gastos" name={t("proj.expenses")} stroke={C.expense} fill={C.expense} fillOpacity={0.12} strokeWidth={2} dot={false} animationDuration={600} />
+            </AreaChart>
           )}
         </ResponsiveContainer>
-      </CardContent>
-    </Card>
+      )}
+    </ChartCard>
   )
 }

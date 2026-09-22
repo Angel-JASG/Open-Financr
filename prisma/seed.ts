@@ -12,20 +12,8 @@ async function main() {
   const existing = await prisma.user.findUnique({ where: { email: "admin@openfinancr.com" } })
   if (existing) {
     console.log("Seed already applied. Resetting...")
-    await prisma.task.deleteMany()
-    await prisma.cryptoHolding.deleteMany()
-    await prisma.event.deleteMany()
-    await prisma.note.deleteMany()
-    await prisma.taxTemplate.deleteMany()
-    await prisma.transaction.deleteMany()
-    await prisma.budget.deleteMany()
-    await prisma.project.deleteMany()
-    await prisma.category.deleteMany()
-    await prisma.account.deleteMany()
-    await prisma.membership.deleteMany()
-    await prisma.session.deleteMany()
-    await prisma.user.deleteMany()
-    await prisma.organization.deleteMany()
+    // ponytail: TRUNCATE CASCADE instead of ordered deleteMany, covers all tables incl. future ones
+    await prisma.$executeRawUnsafe(`TRUNCATE "User", "Organization" RESTART IDENTITY CASCADE`)
   }
 
   const hashed = await hash("admin123", 12)

@@ -1,43 +1,22 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody, assertInOrg } from "@/lib/api"
+import { categorySchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const { id } = await params
-    const d = await req.json()
+export const PUT = withOrg(async ({ orgId }, req, { id }) => {
+  const existing = await prisma.category.findFirst({ where: { id, organizationId: orgId } })
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-    const existing = await prisma.category.findUnique({ where: { id } })
-    if (!existing || existing.organizationId !== user.activeOrgId)
-      return NextResponse.json({ error: "Not found" }, { status: 404 })
+  const data = await parseBody(req, categorySchema.partial())
+  if (data.parentId) await assertInOrg(orgId, { categoryId: data.parentId })
 
-    return NextResponse.json(await prisma.category.update({ where: { id }, data: d }))
-  } catch (e) {
-    console.error("category update error:", e)
-    return NextResponse.json({ error: "Failed to update" }, { status: 500 })
-  }
-}
+  return NextResponse.json(await prisma.category.update({ where: { id }, data }))
+})
 
-export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const { id } = await params
+export const DELETE = withOrg(async ({ orgId }, _req, { id }) => {
+  const existing = await prisma.category.findFirst({ where: { id, organizationId: orgId } })
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-    const existing = await prisma.category.findUnique({ where: { id } })
-    if (!existing || existing.organizationId !== user.activeOrgId)
-      return NextResponse.json({ error: "Not found" }, { status: 404 })
-
-    await prisma.category.delete({ where: { id } })
-    return NextResponse.json({ success: true })
-  } catch (e) {
-    console.error("category delete error:", e)
-    return NextResponse.json({ error: "Failed to delete" }, { status: 500 })
-  }
-}
+  await prisma.category.delete({ where: { id } })
+  return NextResponse.json({ success: true })
+})

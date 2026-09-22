@@ -43,6 +43,7 @@ model Membership {
   role           String       @default("owner")
   joinedAt       DateTime     @default(now())
   @@unique([userId, organizationId])
+  @@index([organizationId])
 }
 
 model Organization {
@@ -71,6 +72,7 @@ model Organization {
   bankConnections BankConnection[]
   invitations     Invitation[]
   invoices        Invoice[]
+  categoryRules   CategoryRule[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 }
@@ -79,15 +81,19 @@ model Account {
   id             String        @id @default(cuid())
   name           String
   type           String
-  balance        Decimal       @default(0)
+  balance        Decimal       @default(0) // cached: initialBalance + sum(transactions)
+  initialBalance Decimal       @default(0) // opening balance, set at creation
   currency       String        @default("MXN")
   debtType       String?       // productive | consumption (only for credit accounts)
   isActive       Boolean       @default(true)
   organizationId String
   organization   Organization  @relation(fields: [organizationId], references: [id])
   transactions   Transaction[]
+  transfers      Transaction[] @relation("AccountTransfers")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
 }
 
 model Category {
@@ -101,11 +107,26 @@ model Category {
   children       Category[]    @relation("CategoryTree")
   organizationId String
   organization   Organization  @relation(fields: [organizationId], references: [id])
-  transactions   Transaction[]
-  budgets        Budget[]
-  events         Event[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  transactions    Transaction[]
+  budgets         Budget[]
+  events          Event[]
+  rules           CategoryRule[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([organizationId])
+}
+
+model CategoryRule {
+  id             String       @id @default(cuid())
+  pattern        String
+  categoryId     String
+  category       Category     @relation(fields: [categoryId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
 }
 
 model Transaction {
@@ -116,6 +137,8 @@ model Transaction {
   date              DateTime      @default(now())
   accountId         String
   account           Account       @relation(fields: [accountId], references: [id])
+  transferAccountId String?
+  transferAccount   Account?      @relation("AccountTransfers", fields: [transferAccountId], references: [id])
   categoryId        String?
   category          Category?     @relation(fields: [categoryId], references: [id])
   projectId         String?
@@ -127,6 +150,9 @@ model Transaction {
   recurringFrequency String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
+
+  @@index([organizationId, date])
+  @@index([transferAccountId])
 }
 
 model Project {
@@ -142,6 +168,8 @@ model Project {
   events         Event[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
 }
 
 model TaxTemplate {
@@ -154,6 +182,8 @@ model TaxTemplate {
   organization   Organization  @relation(fields: [organizationId], references: [id])
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
 }
 
 model Budget {
@@ -167,6 +197,8 @@ model Budget {
   organization   Organization  @relation(fields: [organizationId], references: [id])
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
 }
 
 model Goal {
@@ -180,6 +212,8 @@ model Goal {
   organization   Organization  @relation(fields: [organizationId], references: [id])
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
 }
 
 model Note {
@@ -196,6 +230,8 @@ model Note {
   organization   Organization @relation(fields: [organizationId], references: [id])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }
 
 model Task {
@@ -203,14 +239,16 @@ model Task {
   title          String
   description    String?
   status         String        @default("todo")
-  priority       String        @default("medium")
+  priority       String       @default("medium")
   dueDate        DateTime?
   projectId      String?
-  project        Project?      @relation(fields: [projectId], references: [id])
+  project        Project?     @relation(fields: [projectId], references: [id])
   organizationId String
-  organization   Organization  @relation(fields: [organizationId], references: [id])
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }
 
 model Event {
@@ -232,6 +270,8 @@ model Event {
   organization   Organization @relation(fields: [organizationId], references: [id])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, date])
 }
 
 model CryptoHolding {
@@ -246,6 +286,8 @@ model CryptoHolding {
   organization   Organization @relation(fields: [organizationId], references: [id])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }
 
 model RecoveryCode {
@@ -266,6 +308,8 @@ model Invitation {
   organization   Organization @relation(fields: [organizationId], references: [id])
   expiresAt      DateTime
   createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
 }
 
 model Client {
@@ -280,6 +324,8 @@ model Client {
   invoices       Invoice[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }
 
 model Invoice {
@@ -302,6 +348,8 @@ model Invoice {
   organization   Organization @relation(fields: [organizationId], references: [id])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }
 
 model BankConnection {
@@ -318,6 +366,8 @@ model BankConnection {
   organization     Organization @relation(fields: [organizationId], references: [id])
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId])
 }
 
 model Notification {
@@ -330,4 +380,6 @@ model Notification {
   read      Boolean  @default(false)
   link      String?
   createdAt DateTime @default(now())
+
+  @@index([userId, read])
 }

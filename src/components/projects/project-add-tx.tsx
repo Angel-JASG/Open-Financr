@@ -3,14 +3,13 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Plus } from "lucide-react"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { cn } from "@/lib/utils"
+import { useT } from "@/components/i18n-provider"
 import { toast } from "sonner"
-
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
-const selectClass = "flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 interface Props {
   accounts: { id: string; name: string }[]
@@ -20,6 +19,7 @@ interface Props {
 
 export function ProjectAddTx({ accounts, categories, projectId }: Props) {
   const router = useRouter()
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [type, setType] = useState("expense")
@@ -39,43 +39,55 @@ export function ProjectAddTx({ accounts, categories, projectId }: Props) {
       headers: { "Content-Type": "application/json" },
     })
     setLoading(false)
-    if (res.ok) { toast.success("Transacción creada"); setOpen(false); router.refresh() } else toast.error("Error")
+    if (res.ok) { toast.success(t("tx.created")); setOpen(false); router.refresh() } else toast.error(t("proj.error"))
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className="inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
-        <Plus className="h-3.5 w-3.5" />Agregar
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader><DialogTitle>Nueva transacción</DialogTitle></DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex gap-2">
-            <Button type="button" variant={type === "expense" ? "default" : "outline"} className="flex-1" onClick={() => setType("expense")}>Gasto</Button>
-            <Button type="button" variant={type === "income" ? "default" : "outline"} className="flex-1" onClick={() => setType("income")}>Ingreso</Button>
-          </div>
-          <div className="space-y-2"><Label>Monto</Label><Input name="amount" type="number" step="0.01" required placeholder="0.00" /></div>
-          <div className="space-y-2"><Label>Descripción</Label><Input name="description" placeholder="Ej: Servicio freelance" /></div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2"><Label>Fecha</Label><Input name="date" type="date" required defaultValue={new Date().toISOString().split("T")[0]} /></div>
-            <div className="space-y-2">
-              <Label>Cuenta</Label>
-              <select name="accountId" required className={selectClass}>
-                <option value="">Seleccionar...</option>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label>Categoría</Label>
-            <select name="categoryId" className={selectClass}>
-              <option value="">Sin categoría</option>
-              {filtered.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-          <Button type="submit" className="w-full" disabled={loading}>{loading ? "Guardando..." : "Crear"}</Button>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <CreateDialog label={t("proj.add")} title={t("tx.new.label")} size="xs" open={open} onOpenChange={setOpen}>
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div role="group" aria-label={t("tx.new.typeAria")} className="grid grid-cols-2 gap-1 rounded-md border border-line bg-muted-faint p-1">
+          {(["expense", "income"] as const).map((tp) => (
+            <button
+              key={tp}
+              type="button"
+              aria-pressed={type === tp}
+              onClick={() => setType(tp)}
+              className={cn(
+                "h-8 rounded text-sm font-medium transition-colors",
+                type === tp
+                  ? tp === "income" ? "bg-income-soft text-income" : "bg-expense-soft text-expense"
+                  : "text-muted hover:text-foreground"
+              )}
+            >
+              {tp === "expense" ? t("tx.type.expense") : t("tx.type.income")}
+            </button>
+          ))}
+        </div>
+        <FormField label={t("tx.field.amount")} htmlFor="ptx-amount">
+          <Input id="ptx-amount" name="amount" type="number" step="0.01" min="0" required placeholder="0.00" className="tnum border-line bg-surface text-base" />
+        </FormField>
+        <FormField label={t("tx.field.description")} htmlFor="ptx-desc">
+          <Input id="ptx-desc" name="description" placeholder={t("tx.field.descriptionPlaceholder")} className="border-line bg-surface" />
+        </FormField>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label={t("tx.field.date")} htmlFor="ptx-date">
+            <Input id="ptx-date" name="date" type="date" required defaultValue={new Date().toISOString().split("T")[0]} className="border-line bg-surface" />
+          </FormField>
+          <FormField label={t("tx.field.account")} htmlFor="ptx-account">
+            <NativeSelect id="ptx-account" name="accountId" required defaultValue="">
+              <option value="" disabled>{t("tx.field.select")}</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </NativeSelect>
+          </FormField>
+        </div>
+        <FormField label={t("tx.field.category")} htmlFor="ptx-category">
+          <NativeSelect id="ptx-category" name="categoryId" defaultValue="">
+            <option value="">{t("tx.field.none")}</option>
+            {filtered.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </NativeSelect>
+        </FormField>
+        <Button type="submit" className="w-full" disabled={loading}>{loading ? t("tx.creating") : t("tx.createShort")}</Button>
+      </form>
+    </CreateDialog>
   )
 }

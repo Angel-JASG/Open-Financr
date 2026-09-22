@@ -1,22 +1,19 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { notificationSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+export const GET = withOrg(async ({ userId }) => {
   return NextResponse.json(await prisma.notification.findMany({
-    where: { userId: session.user.id },
+    where: { userId },
     orderBy: { createdAt: "desc" },
     take: 30,
   }))
-}
+})
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const d = await req.json()
+export const POST = withOrg(async ({ userId }, req) => {
+  const data = await parseBody(req, notificationSchema)
   return NextResponse.json(await prisma.notification.create({
-    data: { ...d, userId: session.user.id },
+    data: { ...data, userId },
   }), { status: 201 })
-}
+})

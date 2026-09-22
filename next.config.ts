@@ -3,6 +3,11 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["bcryptjs", "@prisma/adapter-pg"],
+  turbopack: {
+    // Pin the workspace root; a stray lockfile in $HOME otherwise makes Next
+    // infer the wrong root and watch the whole home directory.
+    root: process.cwd(),
+  },
   async headers() {
     return [
       {

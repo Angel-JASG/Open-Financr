@@ -3,6 +3,8 @@ import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { SettingsContent } from "@/components/settings/settings-content"
 import { serialize } from "@/lib/serialize"
+import { PageHeader } from "@/components/finance/primitives"
+import { getT } from "@/lib/i18n-server"
 
 export default async function SettingsPage() {
   const session = await auth()
@@ -23,13 +25,21 @@ export default async function SettingsPage() {
     orderBy: { createdAt: "desc" },
   })
 
+  const t = await getT()
+
   return (
-    <SettingsContent
-      user={{ id: user.id, name: user.name || "", email: user.email, image: user.image }}
-      org={user.activeOrg}
-      members={serialize(members) as any}
-      hasRecoveryCode={!!user.recoveryCode}
-      invitations={serialize(invitations) as any}
-    />
+    <div className="animate-rise space-y-4">
+      <PageHeader
+        title={t("settings.title")}
+        description={t("settings.desc")}
+      />
+      <SettingsContent
+        user={{ id: user.id, name: user.name || "", email: user.email, image: user.image }}
+        org={user.activeOrg}
+        members={serialize(members) as any}
+        hasRecoveryCode={!!user.recoveryCode}
+        invitations={serialize(invitations) as any}
+      />
+    </div>
   )
 }

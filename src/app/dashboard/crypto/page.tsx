@@ -1,18 +1,17 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Plus, Trash2, TrendingUp, TrendingDown, Bitcoin, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
+import { PageHeader, Metric, EmptyState } from "@/components/finance/primitives"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { FormField } from "@/components/finance/form-field"
+import { useT } from "@/components/i18n-provider"
 
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
+const triggerClass = "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 h-8"
 
 const ICONS: Record<string, string> = { BTC: "₿", ETH: "Ξ", SOL: "◎", USDT: "₮", USDC: "$", XRP: "✕", ADA: "₳" }
 
@@ -43,7 +42,7 @@ function setCachedPrices(data: Record<string, any>) {
 }
 
 export default function CryptoPage() {
-  const router = useRouter()
+  const t = useT()
   const [holdings, setHoldings] = useState<any[]>([])
   const [prices, setPrices] = useState<Record<string, { usd: number; mxn: number; usd_24h_change: number }>>({})
   const [open, setOpen] = useState(false)
@@ -72,14 +71,14 @@ export default function CryptoPage() {
       const res = await fetch(`/api/market?type=crypto&ids=${ids}`)
       const data = await res.json()
       if (data.error) {
-        setError("CoinGecko limitado. Mostrando precios de compra como referencia.")
+        setError(t("crypto.errLimited"))
       } else {
         setPrices(data)
         setCachedPrices(data)
         setError("")
       }
     } catch {
-      setError("No se pudieron cargar precios. Mostrando precios de compra como referencia.")
+      setError(t("crypto.errLoad"))
     } finally {
       setLoadingPrices(false)
     }
@@ -104,17 +103,17 @@ export default function CryptoPage() {
     })
     setLoading(false)
     if (res.ok) {
-      toast.success("Holding agregado")
+      toast.success(t("crypto.added"))
       setOpen(false)
       const updated = await fetch("/api/crypto").then((r) => r.json())
       setHoldings(updated)
-    } else toast.error("Error")
+    } else toast.error(t("crypto.error"))
   }
 
   async function deleteHolding(id: string) {
     const res = await fetch(`/api/crypto/${id}`, { method: "DELETE" })
-    if (res.ok) { setHoldings((p) => p.filter((h) => h.id !== id)); toast.success("Eliminado") }
-    else toast.error("Error al eliminar")
+    if (res.ok) { setHoldings((p) => p.filter((h) => h.id !== id)); toast.success(t("crypto.deleted")) }
+    else toast.error(t("crypto.deleteError"))
   }
 
   const totalInvested = holdings.reduce((s, h) => s + Number(h.amount) * Number(h.purchasePrice), 0)
@@ -129,135 +128,166 @@ export default function CryptoPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Crypto Portfolio</h1>
-          <p className="text-muted-foreground">Seguimiento de tus criptomonedas</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="gap-1" onClick={() => fetchPrices(true)} disabled={loadingPrices}>
-            <RefreshCw className={`h-4 w-4 ${loadingPrices ? "animate-spin" : ""}`} />
-            Actualizar
-          </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger className={triggerClass}><Plus className="h-4 w-4" /> Agregar</DialogTrigger>
-            <DialogContent>
-              <DialogHeader><DialogTitle>Agregar criptomoneda</DialogTitle></DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2"><Label>Símbolo</Label><Input name="symbol" placeholder="BTC" required maxLength={10} /></div>
-                  <div className="space-y-2"><Label>Nombre</Label><Input name="name" placeholder="Bitcoin" required /></div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2"><Label>Cantidad</Label><Input name="amount" type="number" step="0.00000001" required placeholder="0.00" /></div>
-                  <div className="space-y-2"><Label>Precio prom. compra (USD)</Label><Input name="purchasePrice" type="number" step="0.01" required placeholder="0.00" /></div>
-                </div>
-                <Button type="submit" className="w-full" disabled={loading}>{loading ? "Agregando..." : "Agregar"}</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
+      <PageHeader
+        title={t("crypto.title")}
+        description={t("crypto.desc")}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted hover:text-foreground" onClick={() => fetchPrices(true)} disabled={loadingPrices} aria-label={t("crypto.refreshAria")}>
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingPrices ? "animate-spin" : ""}`} aria-hidden />
+              {loadingPrices ? t("crypto.refreshing") : t("crypto.refresh")}
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger className={triggerClass} aria-label={t("crypto.addAria")}><Plus className="h-4 w-4" aria-hidden /> {t("crypto.add")}</DialogTrigger>
+              <DialogContent className="border-line bg-elevated">
+                <DialogHeader><DialogTitle>{t("crypto.addTitle")}</DialogTitle></DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField label={t("crypto.field.symbol")} htmlFor="crypto-symbol">
+                      <Input id="crypto-symbol" name="symbol" placeholder="BTC" required maxLength={10} className="border-line bg-surface" />
+                    </FormField>
+                    <FormField label={t("crypto.field.name")} htmlFor="crypto-name">
+                      <Input id="crypto-name" name="name" placeholder="Bitcoin" required className="border-line bg-surface" />
+                    </FormField>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField label={t("crypto.field.amount")} htmlFor="crypto-amount">
+                      <Input id="crypto-amount" name="amount" type="number" step="0.00000001" required placeholder="0.00" className="tnum border-line bg-surface" />
+                    </FormField>
+                    <FormField label={t("crypto.field.purchasePrice")} htmlFor="crypto-price">
+                      <Input id="crypto-price" name="purchasePrice" type="number" step="0.01" required placeholder="0.00" className="tnum border-line bg-surface" />
+                    </FormField>
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading}>{loading ? t("crypto.adding") : t("crypto.add")}</Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </>
+        }
+      />
 
       {error && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 px-4 py-2 text-sm text-amber-700 dark:text-amber-300">{error}</div>
+        <p role="alert" className="rounded-lg border border-line bg-warning-soft px-4 py-2 text-sm text-warning">{error}</p>
       )}
 
-      {holdings.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total invertido</CardTitle></CardHeader>
-            <CardContent><p className="text-xl font-bold">${totalInvested.toLocaleString("en-US", { minimumFractionDigits: 2 })} USD</p></CardContent>
-          </Card>
-          <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Valor actual</CardTitle></CardHeader>
-            <CardContent>
-              {loadingPrices && totalCurrent === 0 ? <Skeleton className="h-7 w-24" /> : (
-                <p className="text-xl font-bold">${totalCurrent.toLocaleString("en-US", { minimumFractionDigits: 2 })} USD</p>
-              )}
-            </CardContent>
-          </Card>
-          <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Ganancia/Pérdida</CardTitle></CardHeader>
-            <CardContent>
-              {loadingPrices && totalCurrent === 0 ? <Skeleton className="h-7 w-24" /> : (
-                <div className="flex items-center gap-2">
-                  <p className={`text-xl font-bold ${totalPnl >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                    {totalPnl >= 0 ? "+" : "-"}${Math.abs(totalPnl).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                  </p>
-                  <Badge className={totalPnl >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}>
-                    {totalPnl >= 0 ? <TrendingUp className="h-3 w-3 mr-1" /> : <TrendingDown className="h-3 w-3 mr-1" />}
-                    {totalPnlPercent.toFixed(2)}%
-                  </Badge>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      <div className="space-y-3">
-        {holdings.map((h) => {
-          const sym = h.symbol.toLowerCase()
-          const cgId = SYMBOL_TO_COINGECKO[sym] || sym
-          const price = prices[cgId]?.usd
-          const change24h = prices[cgId]?.usd_24h_change
-          const fallbackPrice = Number(h.purchasePrice)
-          const displayPrice = price || fallbackPrice
-          const value = Number(h.amount) * displayPrice
-          const invested = Number(h.amount) * Number(h.purchasePrice)
-          const pnl = value - invested
-          const pnlPercent = invested > 0 ? (pnl / invested) * 100 : 0
-          const hasLivePrice = !!price
-
-          return (
-            <Card key={h.id}>
-              <CardContent className="flex items-center justify-between p-4">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950 text-lg font-bold text-amber-700">
-                    {ICONS[h.symbol] || h.symbol[0]}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">{h.name} <span className="text-muted-foreground text-sm">({h.symbol})</span></p>
-                    <p className="text-xs text-muted-foreground">
-                      {Number(h.amount)} {h.symbol} · Compra: ${Number(h.purchasePrice).toLocaleString("en-US")}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0 ml-4">
-                  {loadingPrices && !hasLivePrice ? (
-                    <Skeleton className="h-5 w-20 mb-1" />
-                  ) : (
-                    <>
-                      <p className="font-semibold">${value.toLocaleString("en-US", { minimumFractionDigits: 2 })}</p>
-                      <div className="flex items-center gap-2 justify-end">
-                        <p className="text-xs text-muted-foreground">${displayPrice.toLocaleString("en-US")}{!hasLivePrice && " (compra)"}</p>
-                        {hasLivePrice && change24h !== undefined && (
-                          <Badge className={`text-[10px] ${change24h >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-                            {change24h >= 0 ? "+" : ""}{change24h.toFixed(2)}%
-                          </Badge>
-                        )}
-                        <Badge className={`text-[10px] ${pnlPercent >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-                          {pnlPercent >= 0 ? "+" : ""}{pnlPercent.toFixed(1)}%
-                        </Badge>
-                      </div>
-                    </>
-                  )}
-                </div>
-                <Button variant="ghost" size="icon" className="h-8 w-8 ml-2 shrink-0" onClick={() => deleteHolding(h.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </CardContent>
-            </Card>
-          )
-        })}
-        {holdings.length === 0 && (
-          <Card>
-            <CardContent className="py-16 text-center space-y-3">
-              <Bitcoin className="h-12 w-12 mx-auto text-muted-foreground opacity-50" />
-              <p className="text-muted-foreground">Sin criptomonedas.</p>
-              <p className="text-sm text-muted-foreground">Agrega tu primer holding para empezar a trackear tu portfolio.</p>
-            </CardContent>
-          </Card>
+      <section aria-label={t("crypto.portfolio")} className="rounded-lg border border-line bg-surface p-5 shadow-card">
+        {loadingPrices && totalCurrent === 0 && holdings.length > 0 ? (
+          <div className="space-y-2" aria-label={t("crypto.loadingPortfolio")} aria-busy="true">
+            <div className="h-4 w-32 animate-pulse rounded-md bg-muted-faint" />
+            <div className="h-9 w-56 animate-pulse rounded-md bg-muted-faint" />
+          </div>
+        ) : (
+          <Metric
+            label={t("crypto.portfolio")}
+            value={<CurrencyDisplay value={totalCurrent} currency="USD" tone="neutral" />}
+            sub={
+              <span className="tnum flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-muted">{t("crypto.invested")} <CurrencyDisplay value={totalInvested} currency="USD" tone="neutral" className="font-normal" /></span>
+                <span className={totalPnl >= 0 ? "text-income" : "text-expense"}>
+                  {totalPnl >= 0 ? "+" : "−"}${Math.abs(totalPnl).toLocaleString("en-US", { minimumFractionDigits: 2 })} ({totalPnlPercent.toFixed(2)}%)
+                </span>
+              </span>
+            }
+          />
         )}
-      </div>
+      </section>
+
+      {holdings.length === 0 ? (
+        <div className="rounded-lg border border-line bg-surface shadow-card">
+          <EmptyState icon={Bitcoin} title={t("crypto.empty.title")} hint={t("crypto.empty.hint")} />
+        </div>
+      ) : (
+        <section aria-label={t("crypto.holdingsAria")} className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line bg-muted-faint text-left text-[13px] text-muted">
+                  <th scope="col" className="px-4 py-2 font-medium">{t("crypto.col.asset")}</th>
+                  <th scope="col" className="hidden px-4 py-2 text-right font-medium md:table-cell">{t("crypto.col.price")}</th>
+                  <th scope="col" className="hidden px-4 py-2 text-right font-medium lg:table-cell">{t("crypto.col.change24h")}</th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">{t("crypto.col.value")}</th>
+                  <th scope="col" className="hidden px-4 py-2 text-right font-medium sm:table-cell">{t("crypto.col.pnl")}</th>
+                  <th scope="col" className="w-10 px-2 py-2"><span className="sr-only">{t("crypto.col.actions")}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {holdings.map((h) => {
+                  const sym = h.symbol.toLowerCase()
+                  const cgId = SYMBOL_TO_COINGECKO[sym] || sym
+                  const price = prices[cgId]?.usd
+                  const change24h = prices[cgId]?.usd_24h_change
+                  const fallbackPrice = Number(h.purchasePrice)
+                  const displayPrice = price || fallbackPrice
+                  const value = Number(h.amount) * displayPrice
+                  const invested = Number(h.amount) * Number(h.purchasePrice)
+                  const pnl = value - invested
+                  const pnlPercent = invested > 0 ? (pnl / invested) * 100 : 0
+                  const hasLivePrice = !!price
+
+                  return (
+                    <tr key={h.id} className="border-b border-soft last:border-0">
+                      <td className="px-4 py-3">
+                        <span className="flex items-center gap-3">
+                          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary">
+                            {ICONS[h.symbol] || h.symbol[0]}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">{h.name} <span className="text-[13px] text-muted">({h.symbol})</span></span>
+                            <span className="tnum block text-xs text-muted">
+                              {Number(h.amount)} {h.symbol} · {t("crypto.purchase")} ${Number(h.purchasePrice).toLocaleString("en-US")}
+                            </span>
+                            {!hasLivePrice && <span className="text-[11px] text-muted">{t("crypto.reference")}</span>}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-3 text-right md:table-cell">
+                        {loadingPrices && !hasLivePrice ? (
+                          <span className="ml-auto block h-5 w-20 animate-pulse rounded-md bg-muted-faint" aria-hidden />
+                        ) : (
+                          <CurrencyDisplay value={displayPrice} currency="USD" tone="neutral" />
+                        )}
+                      </td>
+                      <td className="hidden px-4 py-3 text-right lg:table-cell">
+                        {hasLivePrice && change24h !== undefined ? (
+                          <span className={`tnum inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${change24h >= 0 ? "bg-income-soft text-income" : "bg-expense-soft text-expense"}`}>
+                            {change24h >= 0 ? <TrendingUp className="h-3 w-3" aria-hidden /> : <TrendingDown className="h-3 w-3" aria-hidden />}
+                            {change24h >= 0 ? "+" : ""}{change24h.toFixed(2)}%
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {loadingPrices && !hasLivePrice ? (
+                          <span className="ml-auto block h-5 w-20 animate-pulse rounded-md bg-muted-faint" aria-hidden />
+                        ) : (
+                          <CurrencyDisplay value={value} currency="USD" tone="neutral" className="font-semibold" />
+                        )}
+                        <span className="tnum block text-xs text-muted md:hidden">
+                          ${displayPrice.toLocaleString("en-US")}
+                          {hasLivePrice && change24h !== undefined && (
+                            <span className={change24h >= 0 ? "text-income" : "text-expense"}> ({change24h >= 0 ? "+" : ""}{change24h.toFixed(2)}%)</span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-3 text-right sm:table-cell">
+                        <span className={`tnum text-[13px] font-medium ${pnlPercent >= 0 ? "text-income" : "text-expense"}`}>
+                          {pnlPercent >= 0 ? "+" : ""}{pnlPercent.toFixed(1)}%
+                        </span>
+                      </td>
+                      <td className="px-2 py-3 text-right">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-danger" onClick={() => deleteHolding(h.id)} aria-label={t("crypto.deleteAria", { name: h.name })}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

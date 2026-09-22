@@ -1,47 +1,36 @@
-import { authorize } from "@/lib/authorize"
-import { prisma } from "@/lib/prisma"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { memberUpdateSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 
-export async function GET() {
-  try {
-    const auth = await authorize()
-    const members = await prisma.membership.findMany({
-      where: { organizationId: auth.orgId },
-      include: { user: { select: { id: true, name: true, email: true, image: true } } },
-    })
-    return NextResponse.json(members.map((m) => ({ id: m.id, role: m.role, joinedAt: m.joinedAt, user: m.user })))
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: e.message === "Unauthorized" ? 401 : 403 })
-  }
-}
+export const GET = withOrg(async ({ orgId }) => {
+  const members = await prisma.membership.findMany({
+    where: { organizationId: orgId },
+    include: { user: { select: { id: true, name: true, email: true, image: true } } },
+  })
+  return NextResponse.json(members.map((m) => ({ id: m.id, role: m.role, joinedAt: m.joinedAt, user: m.user })))
+})
 
-export async function PUT(req: Request) {
-  try {
-    const auth = await authorize("owner")
-    const { memberId, role } = await req.json()
-    if (!["admin", "member"].includes(role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 })
+export const PUT = withOrg(async ({ orgId }, req) => {
+  const { memberId, role } = await parseBody(req, memberUpdateSchema)
 
-    await prisma.membership.update({ where: { id: memberId }, data: { role } })
-    return NextResponse.json({ success: true })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: e.message === "Unauthorized" ? 401 : 403 })
-  }
-}
+  const { count } = await prisma.membership.updateMany({
+    where: { id: memberId, organizationId: orgId },
+    data: { role },
+  })
+  if (count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  return NextResponse.json({ success: true })
+}, "owner")
 
-export async function DELETE(req: Request) {
-  try {
-    const auth = await authorize("owner")
-    const { searchParams } = new URL(req.url)
-    const memberId = searchParams.get("id")
-    if (!memberId) return NextResponse.json({ error: "Missing id" }, { status: 400 })
+export const DELETE = withOrg(async ({ orgId }, req) => {
+  const { searchParams } = new URL(req.url)
+  const memberId = searchParams.get("id")
+  if (!memberId) return NextResponse.json({ error: "Missing id" }, { status: 400 })
 
-    const member = await prisma.membership.findUnique({ where: { id: memberId } })
-    if (!member || member.organizationId !== auth.orgId) return NextResponse.json({ error: "Not found" }, { status: 404 })
-    if (member.role === "owner") return NextResponse.json({ error: "No puedes remover al owner" }, { status: 400 })
+  const member = await prisma.membership.findFirst({ where: { id: memberId, organizationId: orgId } })
+  if (!member) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  if (member.role === "owner") return NextResponse.json({ error: "No puedes remover al owner" }, { status: 400 })
 
-    await prisma.membership.delete({ where: { id: memberId } })
-    return NextResponse.json({ success: true })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: e.message === "Unauthorized" ? 401 : 403 })
-  }
-}
+  await prisma.membership.delete({ where: { id: memberId } })
+  return NextResponse.json({ success: true })
+}, "owner")

@@ -1,15 +1,17 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { formatCurrency, formatDate } from "@/lib/utils"
-import { Trash2, Search, ArrowUpDown } from "lucide-react"
-import { toast } from "sonner"
+import { NativeSelect } from "@/components/finance/native-select"
+import { formatDate, cn } from "@/lib/utils"
+import { Search, ArrowUpDown, ArrowDownLeft, ArrowUpRight, ArrowLeftRight } from "lucide-react"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { EmptyState } from "@/components/finance/primitives"
+import { ConfirmDelete } from "@/components/finance/confirm-delete"
+import { ReceiptText } from "lucide-react"
+import { useT } from "@/components/i18n-provider"
 
 type Transaction = {
   id: string
@@ -23,21 +25,18 @@ type Transaction = {
   tags: string[]
   category: { id: string; name: string; color: string; type: string } | null
   account: { id: string; name: string }
+  transferAccount: { id: string; name: string } | null
   project: { id: string; name: string } | null
 }
 
-type Account = { id: string; name: string }
-type Category = { id: string; name: string; type: string }
-
-interface Props {
+export function TransactionTable({
+  transactions: initial,
+  currency,
+}: {
   transactions: Transaction[]
-  accounts: Account[]
-  categories: Category[]
   currency: string
-}
-
-export function TransactionTable({ transactions: initial, accounts, categories, currency }: Props) {
-  const router = useRouter()
+}) {
+  const t = useT()
   const [transactions] = useState(initial)
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
@@ -61,95 +60,120 @@ export function TransactionTable({ transactions: initial, accounts, categories, 
       return b.amount - a.amount
     })
 
-  async function deleteTransaction(id: string) {
-    const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" })
-    if (res.ok) {
-      toast.success("Transacción eliminada")
-      router.refresh()
-    }
-  }
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row">
+    <div className="space-y-3">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted" aria-hidden />
           <Input
-            placeholder="Buscar transacciones..."
-            className="pl-8"
+            placeholder={t("tx.searchPlaceholder")}
+            aria-label={t("tx.searchAria")}
+            className="border-line bg-surface pl-8"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v || "all")}>
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Tipo" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="income">Ingresos</SelectItem>
-            <SelectItem value="expense">Gastos</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button variant="outline" size="icon" onClick={() => setSort(sort === "date" ? "amount" : "date")}>
-          <ArrowUpDown className="h-4 w-4" />
-        </Button>
+        <div className="flex gap-2">
+          <NativeSelect value={typeFilter} onChange={setTypeFilter} aria-label={t("tx.filterAria")} className="w-[132px]">
+            <option value="all">{t("tx.filter.all")}</option>
+            <option value="income">{t("tx.filter.income")}</option>
+            <option value="expense">{t("tx.filter.expense")}</option>
+            <option value="transfer">{t("tx.filter.transfer")}</option>
+          </NativeSelect>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={sort === "date" ? t("tx.sortByAmount") : t("tx.sortByDate")}
+            title={sort === "date" ? t("tx.sortByAmount") : t("tx.sortByDate")}
+            onClick={() => setSort(sort === "date" ? "amount" : "date")}
+          >
+            <ArrowUpDown className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Descripción</TableHead>
-              <TableHead>Categoría</TableHead>
-              <TableHead>Cuenta</TableHead>
-              <TableHead>Fecha</TableHead>
-              <TableHead className="text-right">Monto</TableHead>
-              <TableHead className="w-[80px]"></TableHead>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="pl-4">{t("tx.col.movement")}</TableHead>
+              <TableHead className="hidden md:table-cell">{t("tx.col.category")}</TableHead>
+              <TableHead className="hidden lg:table-cell">{t("tx.col.account")}</TableHead>
+              <TableHead className="hidden sm:table-cell">{t("tx.col.date")}</TableHead>
+              <TableHead className="pr-4 text-right">{t("tx.col.amount")}</TableHead>
+              <TableHead className="w-10"><span className="sr-only">{t("tx.col.actions")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                  {transactions.length === 0 ? "No hay transacciones. Crea la primera." : "Sin resultados."}
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6}>
+                  <EmptyState
+                    icon={ReceiptText}
+                    title={transactions.length === 0 ? t("tx.empty.title") : t("tx.noResults.title")}
+                    hint={transactions.length === 0 ? t("tx.empty.hint") : t("tx.noResults.hint")}
+                  />
                 </TableCell>
               </TableRow>
             ) : (
-              filtered.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={t.type === "income" ? "default" : "destructive"} className="text-xs capitalize">
-                        {t.type === "income" ? "Ingreso" : "Gasto"}
-                      </Badge>
-                      <span className="text-sm">{t.description || "Sin descripción"}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {t.category && (
-                      <div className="flex items-center gap-1.5">
-                        <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: t.category.color }} />
-                        <span className="text-sm">{t.category.name}</span>
+              filtered.map((tx) => {
+                const isIncome = tx.type === "income"
+                const isTransfer = tx.type === "transfer"
+                return (
+                  <TableRow key={tx.id}>
+                    <TableCell className="pl-4">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
+                            isTransfer ? "bg-primary-soft text-primary" : isIncome ? "bg-income-soft text-income" : "bg-expense-soft text-expense"
+                          )}
+                        >
+                          {isTransfer ? <ArrowLeftRight className="h-3.5 w-3.5" /> : isIncome ? <ArrowDownLeft className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13.5px] font-medium">{tx.description || (isTransfer ? t("tx.transfer") : t("tx.noDescription"))}</p>
+                          <p className="text-xs text-muted md:hidden">
+                            {tx.category?.name}{tx.category && " · "}{formatDate(tx.date)}
+                          </p>
+                        </div>
                       </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-sm">{t.account.name}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(t.date)}</TableCell>
-                  <TableCell className={`text-right text-sm font-semibold ${t.type === "income" ? "text-emerald-600" : "text-red-600"}`}>
-                    {t.type === "income" ? "+" : "-"}{formatCurrency(t.amount, currency)}
-                  </TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteTransaction(t.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {isTransfer ? (
+                        <span className="text-[13px] text-muted">{t("tx.transfer")}</span>
+                      ) : tx.category ? (
+                        <span className="inline-flex items-center gap-1.5 text-[13px]">
+                          <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: tx.category.color }} />
+                          {tx.category.name}
+                        </span>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden text-[13px] text-muted lg:table-cell">
+                      {isTransfer && tx.transferAccount ? `${tx.account.name} → ${tx.transferAccount.name}` : tx.account.name}
+                    </TableCell>
+                    <TableCell className="hidden text-[13px] text-muted sm:table-cell">{formatDate(tx.date)}</TableCell>
+                    <TableCell className="pr-4 text-right">
+                      <CurrencyDisplay value={isIncome ? tx.amount : -tx.amount} currency={currency} signed tone={isTransfer ? "neutral" : isIncome ? "income" : "expense"} className="text-[13.5px] font-semibold" />
+                    </TableCell>
+                    <TableCell className="pr-2">
+                      <ConfirmDelete name={tx.description || t("tx.deleteName")} onConfirm={() => fetch(`/api/transactions/${tx.id}`, { method: "DELETE" })} />
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             )}
           </TableBody>
         </Table>
       </div>
+      {filtered.length > 0 && (
+        <p className="tnum text-xs text-muted" role="status">
+          {filtered.length !== 1 ? t("tx.countMany", { n: filtered.length }) : t("tx.countOne", { n: filtered.length })}
+        </p>
+      )}
     </div>
   )
 }

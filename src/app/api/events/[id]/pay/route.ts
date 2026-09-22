@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg } from "@/lib/api"
+import { prisma } from "@/lib/prisma"
 
 function getNextDate(date: Date, recurringType: string | null): Date {
   const next = new Date(date)
@@ -20,33 +20,21 @@ function getNextDate(date: Date, recurringType: string | null): Date {
   return next
 }
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const session = await auth()
-    if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+export const POST = withOrg(async ({ orgId }, _req, { id }) => {
+  const event = await prisma.event.findFirst({ where: { id, organizationId: orgId } })
+  if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-    const { id } = await params
-    const event = await prisma.event.findUnique({ where: { id } })
-    if (!event || event.organizationId !== user.activeOrgId)
-      return NextResponse.json({ error: "Not found" }, { status: 404 })
-
-    if (event.isRecurring && event.recurringType) {
-      const nextDate = getNextDate(event.date, event.recurringType)
-      const updated = await prisma.event.update({
-        where: { id }, data: { date: nextDate, status: "pending" },
-      })
-      return NextResponse.json(updated)
-    }
-
+  if (event.isRecurring && event.recurringType) {
+    const nextDate = getNextDate(event.date, event.recurringType)
     const updated = await prisma.event.update({
-      where: { id },
-      data: { status: event.status === "paid" ? "pending" : "paid" },
+      where: { id }, data: { date: nextDate, status: "pending" },
     })
     return NextResponse.json(updated)
-  } catch (e) {
-    console.error("event pay error:", e)
-    return NextResponse.json({ error: "Failed to process" }, { status: 500 })
   }
-}
+
+  const updated = await prisma.event.update({
+    where: { id },
+    data: { status: event.status === "paid" ? "pending" : "paid" },
+  })
+  return NextResponse.json(updated)
+})

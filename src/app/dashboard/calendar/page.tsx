@@ -2,26 +2,24 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, ChevronLeft, ChevronRight, AlertTriangle, TrendingDown, TrendingUp, Bell } from "lucide-react"
-import { formatCurrency, formatDate } from "@/lib/utils"
+import { ChevronLeft, ChevronRight, AlertTriangle, Bell, CalendarDays } from "lucide-react"
+import { formatDate } from "@/lib/utils"
 import { toast } from "sonner"
+import { PageHeader, EmptyState } from "@/components/finance/primitives"
+import { CreateDialog } from "@/components/finance/create-dialog"
+import { FormField } from "@/components/finance/form-field"
+import { NativeSelect } from "@/components/finance/native-select"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { useT, useLocale } from "@/components/i18n-provider"
 
-const triggerClass = "inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 h-9"
-
-const typeColors: Record<string, string> = {
-  bill: "bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300",
-  income: "bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300",
-  reminder: "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300",
-  plan: "bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300",
+const typeTones: Record<string, string> = {
+  bill: "border-line bg-expense-soft text-expense",
+  income: "border-line bg-income-soft text-income",
+  reminder: "border-line bg-info-soft text-info",
+  plan: "border-line bg-primary-soft text-primary",
 }
-const typeLabels: Record<string, string> = { bill: "Pago", income: "Ingreso", reminder: "Recordatorio", plan: "Plan" }
 
 type Event = { id: string; title: string; description: string | null; date: string; endDate: string | null; type: string; amount: string | null; status: string; isRecurring: boolean; recurringType: string | null }
 
@@ -42,6 +40,8 @@ function getNextOccurrence(event: Event): Date | null {
 
 export default function CalendarPage() {
   const router = useRouter()
+  const t = useT()
+  const locale = useLocale()
   const [events, setEvents] = useState<Event[]>([])
   const [currentDate, setCurrentDate] = useState(new Date())
   const [open, setOpen] = useState(false)
@@ -54,9 +54,14 @@ export default function CalendarPage() {
   const month = currentDate.getMonth()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const firstDay = new Date(year, month, 1).getDay()
-  const monthName = currentDate.toLocaleDateString("es-MX", { month: "long", year: "numeric" })
+  const monthName = currentDate.toLocaleDateString(locale, { month: "long", year: "numeric" })
   const today = new Date()
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+
+  const weekdays = Array.from({ length: 7 }, (_, i) => {
+    const name = new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(2020, 5, 7 + i))
+    return name.charAt(0).toUpperCase() + name.slice(1)
+  })
 
   function prevMonth() { setCurrentDate(new Date(year, month - 1, 1)) }
   function nextMonth() { setCurrentDate(new Date(year, month + 1, 1)) }
@@ -68,15 +73,13 @@ export default function CalendarPage() {
       const eventDate = new Date(event.date)
       const eventStr = eventDate.toISOString().split("T")[0]
 
-      // Direct match (one-time events or recurring base date)
       if (eventStr === dayStr) {
         result.push(event)
         continue
       }
 
-      // Recurring: project forward from base date
       if (showRecurring && event.isRecurring && event.recurringType) {
-        let projected = new Date(event.date)
+        const projected = new Date(event.date)
         while (projected.toISOString().split("T")[0] < dayStr) {
           if (event.recurringType === "monthly") projected.setMonth(projected.getMonth() + 1)
           else if (event.recurringType === "weekly") projected.setDate(projected.getDate() + 7)
@@ -105,7 +108,7 @@ export default function CalendarPage() {
       headers: { "Content-Type": "application/json" },
     })
     setLoading(false)
-    if (res.ok) { toast.success("Evento creado"); setOpen(false); router.refresh() } else toast.error("Error")
+    if (res.ok) { toast.success(t("cal.created")); setOpen(false); router.refresh() } else toast.error(t("cal.error"))
   }
 
   async function toggleStatus(event: Event) {
@@ -114,7 +117,7 @@ export default function CalendarPage() {
       const updated = await res.json()
       if (event.isRecurring) {
         setEvents((prev) => prev.map((e) => e.id === event.id ? { ...e, date: updated.date, status: "pending" } : e))
-        toast.success(`Próximo: ${new Date(updated.date).toLocaleDateString("es-MX")}`)
+        toast.success(t("cal.nextOccurrence", { date: new Date(updated.date).toLocaleDateString(locale) }))
       } else {
         const newStatus = event.status === "paid" ? "pending" : "paid"
         setEvents((prev) => prev.map((e) => e.id === event.id ? { ...e, status: newStatus } : e))
@@ -132,165 +135,167 @@ export default function CalendarPage() {
     .slice(0, 8)
 
   const overdueCount = events.filter((e) => e.status === "pending" && new Date(e.date) < today && !e.isRecurring).length
-  const todayEvents = events.filter((e) => {
-    const d = new Date(e.date).toISOString().split("T")[0]
-    return d === todayStr
-  })
+  const todayEvents = events.filter((e) => new Date(e.date).toISOString().split("T")[0] === todayStr)
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Calendario</h1>
-          <p className="text-muted-foreground">Gestiona pagos, cobros y planes recurrentes</p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger className={triggerClass}><Plus className="h-4 w-4" /> Nuevo evento</DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Nuevo evento</DialogTitle></DialogHeader>
-            <form onSubmit={createEvent} className="space-y-4">
-              <div className="space-y-2"><Label>Título</Label><Input name="title" placeholder="Pago de renta" required /></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Fecha</Label><Input name="date" type="date" required defaultValue={new Date().toISOString().split("T")[0]} /></div>
-                <div className="space-y-2"><Label>Tipo</Label>
-                  <Select name="type" defaultValue="bill">
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="bill">Pago</SelectItem><SelectItem value="income">Ingreso</SelectItem>
-                      <SelectItem value="reminder">Recordatorio</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={t("cal.title")}
+        description={t("cal.desc")}
+        actions={
+          <CreateDialog label={t("cal.new")} title={t("cal.new")} description={t("cal.newDesc")} open={open} onOpenChange={setOpen}>
+            <form onSubmit={createEvent} className="space-y-3 pt-1">
+              <FormField label={t("cal.field.title")} htmlFor="ev-title">
+                <Input id="ev-title" name="title" placeholder={t("cal.field.titlePlaceholder")} required />
+              </FormField>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label={t("cal.field.date")} htmlFor="ev-date">
+                  <Input id="ev-date" name="date" type="date" required defaultValue={new Date().toISOString().split("T")[0]} />
+                </FormField>
+                <FormField label={t("cal.field.type")} htmlFor="ev-type">
+                  <NativeSelect id="ev-type" name="type" defaultValue="bill">
+                    <option value="bill">{t("cal.type.bill")}</option>
+                    <option value="income">{t("cal.type.income")}</option>
+                    <option value="reminder">{t("cal.type.reminder")}</option>
+                  </NativeSelect>
+                </FormField>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Monto</Label><Input name="amount" type="number" step="0.01" placeholder="0.00" /></div>
-                <div className="space-y-2"><Label>¿Recurrente?</Label>
-                  <Select name="isRecurring" defaultValue="false">
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="false">Una sola vez</SelectItem>
-                      <SelectItem value="true">Sí, recurrente</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label={t("cal.field.amount")} htmlFor="ev-amount">
+                  <Input id="ev-amount" name="amount" type="number" step="0.01" placeholder="0.00" />
+                </FormField>
+                <FormField label={t("cal.field.recurring")} htmlFor="ev-rec">
+                  <NativeSelect id="ev-rec" name="isRecurring" defaultValue="false">
+                    <option value="false">{t("cal.once")}</option>
+                    <option value="true">{t("cal.yesRecurring")}</option>
+                  </NativeSelect>
+                </FormField>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Frecuencia</Label>
-                  <Select name="recurringType" defaultValue="monthly">
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="weekly">Semanal</SelectItem>
-                      <SelectItem value="monthly">Mensual</SelectItem>
-                      <SelectItem value="yearly">Anual</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2"><Label>Descripción</Label><Input name="description" placeholder="Notas..." /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label={t("cal.field.frequency")} htmlFor="ev-freq">
+                  <NativeSelect id="ev-freq" name="recurringType" defaultValue="monthly">
+                    <option value="weekly">{t("cal.freq.weekly")}</option>
+                    <option value="monthly">{t("cal.freq.monthly")}</option>
+                    <option value="yearly">{t("cal.freq.yearly")}</option>
+                  </NativeSelect>
+                </FormField>
+                <FormField label={t("cal.field.description")} htmlFor="ev-desc">
+                  <Input id="ev-desc" name="description" placeholder={t("cal.field.descriptionPlaceholder")} />
+                </FormField>
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>{loading ? "Creando..." : "Crear evento"}</Button>
+              <Button type="submit" className="w-full" disabled={loading}>{loading ? t("cal.creating") : t("cal.create")}</Button>
             </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+          </CreateDialog>
+        }
+      />
 
       {overdueCount > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-800 px-4 py-3">
-          <AlertTriangle className="h-4 w-4 text-red-600" />
-          <span className="text-red-600 text-sm font-medium">{overdueCount} pagos vencidos sin marcar como pagados</span>
-          <span className="text-red-500 text-xs">— Revisa y márcalos al día</span>
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-danger-soft px-4 py-3">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-danger" aria-hidden />
+          <p className="text-sm font-medium text-danger">
+            <span className="tnum">{overdueCount}</span> {overdueCount === 1 ? t("cal.overdueOne", { n: overdueCount }) : t("cal.overdueMany", { n: overdueCount })} {t("cal.overdueSuffix")}
+            <span className="font-normal">{t("cal.overdueHint")}</span>
+          </p>
         </div>
       )}
 
       {todayEvents.length > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800 px-4 py-3">
-          <Bell className="h-4 w-4 text-blue-600" />
-          <span className="text-blue-600 text-sm font-medium">Hoy: </span>
-          <span className="text-blue-500 text-sm">
-            {todayEvents.map((e) => `${e.title} ${e.amount ? formatCurrency(Number(e.amount)) : ""}`).join(" · ")}
-          </span>
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-info-soft px-4 py-3">
+          <Bell className="h-4 w-4 shrink-0 text-info" aria-hidden />
+          <p className="truncate text-sm text-info">
+            <span className="font-medium">{t("cal.todayLabel")}</span>
+            {todayEvents.map((e) => e.title).join(" · ")}
+          </p>
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="capitalize">{monthName}</CardTitle>
-              <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer">
-                  <input type="checkbox" checked={showRecurring} onChange={(e) => setShowRecurring(e.target.checked)} className="rounded" />
-                  Mostrar recurrentes
-                </label>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setCurrentDate(new Date())}>Hoy</Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={nextMonth}><ChevronRight className="h-4 w-4" /></Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-7 gap-px text-center">
-                {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((d) => <div key={d} className="text-xs font-medium text-muted-foreground py-2">{d}</div>)}
-                {Array.from({ length: firstDay }).map((_, i) => <div key={`empty-${i}`} className="py-2" />)}
-                {Array.from({ length: daysInMonth }).map((_, i) => {
-                  const day = i + 1
-                  const dayEvents = getEventsForDay(day)
-                  const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-                  const isToday = dayStr === todayStr
-                  return (
-                    <div key={day} className={`py-1 min-h-[65px] border border-border rounded-sm text-left px-1 ${isToday ? "bg-primary/10 ring-1 ring-primary" : ""}`}>
-                      <span className={`text-xs font-medium ${isToday ? "text-primary" : ""}`}>{day}</span>
-                      <div className="space-y-0.5 mt-0.5">
-                        {dayEvents.slice(0, 2).map((ev) => (
-                          <div
-                            key={ev.id}
-                            onClick={() => toggleStatus(ev)}
-                            className={`text-[9px] px-1 py-0.5 rounded-sm truncate cursor-pointer border ${typeColors[ev.type] || ""} ${ev.status === "paid" ? "opacity-40 line-through" : ""}`}
-                            title={`${ev.title}${ev.amount ? ` - ${formatCurrency(Number(ev.amount))}` : ""}`}
-                          >
-                            {ev.amount ? formatCurrency(Number(ev.amount)).replace("$", "") : ""} {ev.title}
-                          </div>
-                        ))}
-                        {dayEvents.length > 2 && <div className="text-[9px] text-muted-foreground">+{dayEvents.length - 2}</div>}
-                      </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section aria-label={t("cal.monthView")} className="rounded-lg border border-line bg-surface shadow-card lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-soft px-4 py-3">
+            <h2 className="text-sm font-semibold capitalize">{monthName}</h2>
+            <div className="flex items-center gap-1.5">
+              <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-xs text-muted">
+                <input type="checkbox" checked={showRecurring} onChange={(e) => setShowRecurring(e.target.checked)} className="rounded" />
+                {t("cal.recurring")}
+              </label>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={prevMonth} aria-label={t("cal.prevMonth")}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setCurrentDate(new Date())}>{t("cal.todayBtn")}</Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={nextMonth} aria-label={t("cal.nextMonth")}><ChevronRight className="h-4 w-4" /></Button>
+            </div>
+          </div>
+          <div className="p-2 sm:p-3">
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {weekdays.map((d) => <div key={d} className="py-1 text-[11px] font-medium text-muted">{d}</div>)}
+              {Array.from({ length: firstDay }).map((_, i) => <div key={`empty-${i}`} />)}
+              {Array.from({ length: daysInMonth }).map((_, i) => {
+                const day = i + 1
+                const dayEvents = getEventsForDay(day)
+                const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+                const isToday = dayStr === todayStr
+                return (
+                  <div key={day} className={`min-h-[52px] rounded-md border px-1 py-1 text-left sm:min-h-[76px] ${isToday ? "border-primary bg-primary-soft" : "border-soft bg-background"}`}>
+                    <span className={`tnum text-xs font-medium ${isToday ? "text-primary" : "text-muted"}`}>{day}</span>
+                    <div className="mt-0.5 space-y-0.5">
+                      {dayEvents.slice(0, 2).map((ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() => toggleStatus(ev)}
+                          title={ev.title}
+                          className={`flex w-full items-center gap-1 truncate rounded border px-1 py-0.5 text-left text-[10px] ${typeTones[ev.type] || "border-line bg-muted-faint text-muted"} ${ev.status === "paid" ? "opacity-50 line-through" : ""}`}
+                        >
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden />
+                          <span className="truncate">{ev.title}</span>
+                        </button>
+                      ))}
+                      {dayEvents.length > 2 && <div className="tnum px-1 text-[10px] text-muted">+{dayEvents.length - 2}</div>}
                     </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader><CardTitle>Próximos eventos</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {upcomingEvents.length === 0 ? <p className="text-sm text-muted-foreground text-center py-4">Sin eventos próximos</p> : (
-              upcomingEvents.map((e) => {
+        <aside aria-label={t("cal.upcoming")} className="order-first rounded-lg border border-line bg-surface shadow-card lg:order-none">
+          <div className="border-b border-soft px-4 py-3">
+            <h2 className="text-sm font-semibold">{t("cal.upcoming")}</h2>
+          </div>
+          {upcomingEvents.length === 0 ? (
+            <EmptyState icon={CalendarDays} title={t("cal.noUpcoming")} hint={t("cal.noUpcomingHint")} />
+          ) : (
+            <ul className="divide-y divide-soft px-4">
+              {upcomingEvents.map((e) => {
                 const nextDate = getNextOccurrence(e)
                 const displayDate = e.isRecurring && nextDate ? nextDate : new Date(e.date)
                 const isOverdue = e.status === "pending" && new Date(e.date) < today
                 return (
-                  <div key={e.id} className={`flex items-center justify-between border-b pb-2 last:border-0 ${isOverdue ? "bg-red-50 dark:bg-red-950/20 -mx-2 px-2 rounded" : ""} ${e.status === "paid" ? "opacity-50" : ""}`}>
-                    <div>
-                      <div className="flex items-center gap-1">
-                        <p className="text-sm font-medium">{e.title}</p>
-                        {isOverdue && <Badge className="text-[9px] px-1 py-0 bg-red-100 text-red-700">Vencido</Badge>}
-                        {e.isRecurring && <Badge className="text-[9px] px-1 py-0 bg-blue-100 text-blue-700">Recurrente</Badge>}
+                  <li key={e.id} className={`flex items-center justify-between gap-3 py-2.5 ${e.status === "paid" ? "opacity-50" : ""}`}>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-sm font-medium">{e.title}</p>
+                        {isOverdue && <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-medium text-danger">{t("cal.overdueBadge")}</span>}
+                        {e.isRecurring && <span className="rounded bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info">{t("cal.recurringBadge")}</span>}
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="tnum mt-0.5 text-xs text-muted">
                         {formatDate(displayDate)}
-                        {e.isRecurring && e.recurringType && ` · Cada ${e.recurringType === "monthly" ? "mes" : e.recurringType === "weekly" ? "semana" : "año"}`}
+                        {e.isRecurring && e.recurringType && ` · ${e.recurringType === "monthly" ? t("cal.every.month") : e.recurringType === "weekly" ? t("cal.every.week") : t("cal.every.year")}`}
                       </p>
                     </div>
                     {e.amount && (
-                      <span className={`text-xs font-semibold ${e.type === "income" ? "text-emerald-600" : "text-red-600"}`}>
-                        {e.type === "income" ? "+" : "-"}{formatCurrency(Number(e.amount))}
-                      </span>
+                      <CurrencyDisplay
+                        value={e.type === "income" ? Number(e.amount) : -Number(e.amount)}
+                        tone={e.type === "income" ? "income" : "expense"}
+                        signed
+                        className="shrink-0 text-[13px]"
+                      />
                     )}
-                  </div>
+                  </li>
                 )
-              })
-            )}
-          </CardContent>
-        </Card>
+              })}
+            </ul>
+          )}
+        </aside>
       </div>
     </div>
   )

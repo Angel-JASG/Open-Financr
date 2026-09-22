@@ -1,23 +1,16 @@
 "use client"
 
 import { useState } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { formatCurrency, formatDate } from "@/lib/utils"
-import { CalendarClock, TrendingUp, AlertTriangle, Check } from "lucide-react"
+import { formatCurrency, formatDate, cn } from "@/lib/utils"
+import { CalendarClock, AlertTriangle, Check } from "lucide-react"
 import { toast } from "sonner"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { useT } from "@/components/i18n-provider"
 
 type Event = {
   id: string; title: string; date: string; type: string; amount: string | null;
   status: string; isRecurring: boolean; recurringType: string | null;
-}
-
-interface Props {
-  events: Event[]
-  total: number
-  currency: string
-  cryptoCount: number
 }
 
 function getNextOccurrence(event: Event): Date {
@@ -34,7 +27,8 @@ function getNextOccurrence(event: Event): Date {
   return next
 }
 
-export function UpcomingPayments({ events, total, currency, cryptoCount }: Props) {
+export function UpcomingPayments({ events, total, currency }: { events: Event[]; total: number; currency: string }) {
+  const t = useT()
   const [localEvents, setLocalEvents] = useState(events)
   const today = new Date()
 
@@ -44,10 +38,10 @@ export function UpcomingPayments({ events, total, currency, cryptoCount }: Props
     if (e.isRecurring) {
       const updated = await res.json()
       setLocalEvents((prev) => prev.map((ev) => ev.id === e.id ? { ...ev, date: updated.date, status: "pending" } : ev))
-      toast.success(`Próximo pago: ${formatDate(updated.date)}`)
+      toast.success(t("upcoming.nextPaid", { date: formatDate(updated.date) }))
     } else {
       setLocalEvents((prev) => prev.map((ev) => ev.id === e.id ? { ...ev, status: "paid" } : ev))
-      toast.success("Marcado como pagado")
+      toast.success(t("upcoming.markedPaid"))
     }
   }
 
@@ -55,74 +49,70 @@ export function UpcomingPayments({ events, total, currency, cryptoCount }: Props
     .map((e) => ({ ...e, displayDate: getNextOccurrence(e) }))
     .filter((e) => e.status !== "paid" || e.isRecurring)
     .sort((a, b) => a.displayDate.getTime() - b.displayDate.getTime())
-    .slice(0, 8)
-
-  const recurring = sorted.filter((e) => e.isRecurring)
-  const oneTime = sorted.filter((e) => !e.isRecurring && e.status !== "paid")
-
-  if (sorted.length === 0) {
-    return (
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><CalendarClock className="h-4 w-4" />Esta semana</CardTitle></CardHeader>
-        <CardContent><p className="text-sm text-muted-foreground text-center py-6">Sin pagos próximos. ¡Todo al día!</p></CardContent>
-      </Card>
-    )
-  }
+    .slice(0, 7)
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-sm"><CalendarClock className="h-4 w-4" />Próximos pagos</CardTitle>
-          <Badge variant="outline" className="text-xs">{formatCurrency(total, currency)}</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {sorted.map((e) => {
-          const isOverdue = e.displayDate < today
-          const displayAmount = e.amount ? Number(e.amount) : 0
-          return (
-            <div key={e.id} className={`flex items-center justify-between py-1.5 border-b last:border-0 ${isOverdue && e.status !== "paid" ? "bg-red-50 dark:bg-red-950/20 -mx-2 px-2 rounded" : ""}`}>
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                {isOverdue && e.status !== "paid" ? <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" /> : <CalendarClock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-medium truncate">{e.title}</p>
-                    {isOverdue && e.status !== "paid" && <Badge className="text-[9px] px-1 py-0 bg-red-100 text-red-700 shrink-0">Vencido</Badge>}
-                    {e.isRecurring && <Badge className="text-[9px] px-1 py-0 bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 shrink-0">
-                      {e.recurringType === "monthly" ? "Mensual" : e.recurringType === "weekly" ? "Semanal" : "Anual"}
-                    </Badge>}
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">{formatDate(e.displayDate)}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 ml-2">
-                {displayAmount > 0 && (
-                  <span className={`text-xs font-semibold ${e.type === "income" ? "text-emerald-600" : "text-red-600"}`}>
-                    {e.type === "income" ? "+" : "-"}{formatCurrency(displayAmount, currency)}
-                  </span>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 px-2 text-[10px] text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950"
-                  onClick={() => payEvent(e)}
+    <section aria-label={t("upcoming.title")} className="rounded-lg border border-line bg-surface shadow-card">
+      <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-1">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+          <CalendarClock className="h-4 w-4 text-muted" aria-hidden />
+          {t("upcoming.title")}
+        </h3>
+        <CurrencyDisplay value={total} currency={currency} className="text-[13px]" />
+      </div>
+      {sorted.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted">{t("upcoming.empty")}</p>
+      ) : (
+        <ul className="divide-y divide-soft px-4 pb-2">
+          {sorted.map((e) => {
+            const overdue = e.displayDate < today && e.status !== "paid"
+            const amount = e.amount ? Number(e.amount) : 0
+            return (
+              <li key={e.id} className="flex items-center gap-2.5 py-2">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
+                    overdue ? "bg-danger-soft text-danger" : "bg-muted-faint text-muted"
+                  )}
                 >
-                  <Check className="h-3 w-3 mr-0.5" />
-                  Pagado
-                </Button>
-              </div>
-            </div>
-          )
-        })}
-        {cryptoCount > 0 && (
-          <div className="border-t pt-2 mt-1">
-            <a href="/dashboard/crypto" className="text-[10px] text-muted-foreground hover:text-primary flex items-center gap-1">
-              {cryptoCount} criptomonedas en portafolio →
-            </a>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+                  {overdue ? <AlertTriangle className="h-3.5 w-3.5" /> : <CalendarClock className="h-3.5 w-3.5" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-[13px] font-medium">{e.title}</p>
+                    {overdue && (
+                      <Badge className="shrink-0 border-0 bg-danger-soft px-1 py-0 text-[10px] font-semibold text-danger">
+                        {t("cal.overdueBadge")}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted">
+                    {formatDate(e.displayDate)}
+                    {e.isRecurring && ` · ${e.recurringType === "monthly" ? t("cal.freq.monthly") : e.recurringType === "weekly" ? t("cal.freq.weekly") : t("cal.freq.yearly")}`}
+                  </p>
+                </div>
+                {amount > 0 && (
+                  <CurrencyDisplay
+                    value={e.type === "income" ? amount : -amount}
+                    currency={currency}
+                    signed
+                    tone={e.type === "income" ? "income" : "expense"}
+                    className="text-[13px]"
+                  />
+                )}
+                <button
+                  onClick={() => payEvent(e)}
+                  aria-label={t("upcoming.markPaidAria", { title: e.title })}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-success-soft hover:text-success"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
   )
 }

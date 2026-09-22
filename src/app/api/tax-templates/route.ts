@@ -1,35 +1,20 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { taxTemplateSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
+import { Prisma } from "@/generated/prisma/client"
 
-export async function GET() {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const templates = await prisma.taxTemplate.findMany({
-    where: { organizationId: user.activeOrgId },
+export const GET = withOrg(async ({ orgId }) => {
+  return NextResponse.json(await prisma.taxTemplate.findMany({
+    where: { organizationId: orgId },
     orderBy: { createdAt: "desc" },
-  })
-  return NextResponse.json(templates)
-}
+  }))
+})
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const data = await req.json()
+export const POST = withOrg(async ({ orgId }, req) => {
+  const data = await parseBody(req, taxTemplateSchema)
   const template = await prisma.taxTemplate.create({
-    data: {
-      name: data.name,
-      country: data.country,
-      config: data.config,
-      isDefault: data.isDefault || false,
-      organizationId: user.activeOrgId,
-    },
+    data: { ...data, config: data.config as Prisma.InputJsonValue, isDefault: data.isDefault ?? false, organizationId: orgId },
   })
   return NextResponse.json(template, { status: 201 })
-}
+})

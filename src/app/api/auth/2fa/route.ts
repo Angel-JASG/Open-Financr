@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { encrypt, decrypt } from "@/lib/crypto"
 import { generateSecret, verifyTOTP, otpauthUrl } from "@/lib/totp"
+import { parseBody } from "@/lib/api"
+import { twoFactorSchema } from "@/lib/schemas"
+import { rateLimit } from "@/lib/rate-limit"
 
 async function currentUser() {
   const session = await auth()
@@ -28,7 +31,12 @@ export async function POST(req: Request) {
   const user = await currentUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const { action, code } = await req.json()
+  const limit = rateLimit(`2fa:${user.id}`, 10, 10 * 60 * 1000)
+  if (!limit.ok) {
+    return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } })
+  }
+
+  const { action, code } = await parseBody(req, twoFactorSchema)
 
   if (action === "setup") {
     const secret = generateSecret()

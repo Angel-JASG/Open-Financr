@@ -4,6 +4,7 @@ import { compare } from "bcryptjs"
 import { prisma } from "./prisma"
 import { decrypt } from "./crypto"
 import { verifyTOTP } from "./totp"
+import { rateLimit } from "./rate-limit"
 
 class TwoFactorRequired extends CredentialsSignin {
   code = "2fa_required"
@@ -24,6 +25,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null
+        const email = (credentials.email as string).toLowerCase()
+        // ponytail: throttle credential/2FA attempts per account; in-memory only.
+        if (!rateLimit(`login:${email}`, 10, 15 * 60 * 1000).ok) return null
         const user = await prisma.user.findUnique({
           where: { email: credentials.email as string },
         })

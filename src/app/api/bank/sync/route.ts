@@ -1,20 +1,17 @@
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
 import { NextResponse } from "next/server"
+import { withOrg, parseBody } from "@/lib/api"
+import { bankSyncSchema } from "@/lib/schemas"
+import { prisma } from "@/lib/prisma"
 import { decrypt } from "@/lib/crypto"
 import { getBankProvider } from "@/lib/bank"
+import { recomputeAccountBalance } from "@/lib/accounts"
+import { firstMatchingRule } from "@/lib/category-rules"
 
-export async function POST(req: Request) {
-  const session = await auth()
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  const user = await prisma.user.findUnique({ where: { id: session.user.id } })
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  const { connectionId, accountId, fromDate, toDate } = await req.json()
-  if (!connectionId || !accountId) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
+export const POST = withOrg(async ({ orgId }, req) => {
+  const { connectionId, accountId, fromDate, toDate } = await parseBody(req, bankSyncSchema)
 
   const connection = await prisma.bankConnection.findFirst({
-    where: { id: connectionId, organizationId: user.activeOrgId },
+    where: { id: connectionId, organizationId: orgId },
   })
   if (!connection) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -23,18 +20,23 @@ export async function POST(req: Request) {
     const token = decrypt(connection.accessToken)
     const txs = await provider.getTransactions(token, accountId, fromDate, toDate)
 
+    const rules = await prisma.categoryRule.findMany({
+      where: { organizationId: orgId },
+      select: { pattern: true, categoryId: true },
+    })
+
     // Import transactions into Open Financr
     let imported = 0
     for (const tx of txs) {
       // Avoid duplicates by checking external id in description
       const existing = await prisma.transaction.findFirst({
-        where: { organizationId: user.activeOrgId, description: `[${tx.id}] ${tx.description}` },
+        where: { organizationId: orgId, description: `[${tx.id}] ${tx.description}` },
       })
       if (existing) continue
 
       // Find or create a matching account
       let account = await prisma.account.findFirst({
-        where: { organizationId: user.activeOrgId, name: `${connection.institutionName} — ${accountId}` },
+        where: { organizationId: orgId, name: `${connection.institutionName} — ${accountId}` },
       })
       if (!account) {
         account = await prisma.account.create({
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
             type: "bank",
             balance: 0,
             currency: "MXN",
-            organizationId: user.activeOrgId,
+            organizationId: orgId,
           },
         })
       }
@@ -55,10 +57,18 @@ export async function POST(req: Request) {
           description: `[${tx.id}] ${tx.description}`,
           date: new Date(tx.date),
           accountId: account.id,
-          organizationId: user.activeOrgId,
+          categoryId: firstMatchingRule(rules, tx.description),
+          organizationId: orgId,
         },
       })
       imported++
+    }
+
+    if (imported > 0) {
+      const account = await prisma.account.findFirst({
+        where: { organizationId: orgId, name: `${connection.institutionName} — ${accountId}` },
+      })
+      if (account) await recomputeAccountBalance(account.id)
     }
 
     await prisma.bankConnection.update({
@@ -67,8 +77,9 @@ export async function POST(req: Request) {
     })
 
     return NextResponse.json({ imported, total: txs.length })
-  } catch (e: any) {
+  } catch (e) {
     await prisma.bankConnection.update({ where: { id: connectionId }, data: { status: "error" } })
-    return NextResponse.json({ error: e.message || "Sync failed" }, { status: 502 })
+    console.error("bank sync error:", e)
+    return NextResponse.json({ error: "No se pudo sincronizar" }, { status: 502 })
   }
-}
+})

@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Label } from "@/components/ui/label"
 import { formatCurrency } from "@/lib/utils"
@@ -9,6 +8,10 @@ import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend, Line, ComposedChart,
 } from "recharts"
+import { PageHeader, Metric } from "@/components/finance/primitives"
+import { CurrencyDisplay } from "@/components/finance/currency-display"
+import { ChartCard, chartTooltipStyle, chartGridProps, chartAxisProps, C } from "@/components/finance/chart-theme"
+import { useT } from "@/components/i18n-provider"
 
 type ProjectionRow = {
   year: number
@@ -30,7 +33,7 @@ function compoundProjection(
   const rows: ProjectionRow[] = []
   let balance = initial
   let contributed = initial
-  let totalMonths = years * 12
+  const totalMonths = years * 12
 
   for (let m = 0; m <= totalMonths; m++) {
     if (m > 0) {
@@ -86,28 +89,49 @@ function debtProjection(
   return rows
 }
 
-const QuickProfile = ({ onSelect }: { onSelect: (v: { initial: number; monthly: number; rate: number; years: number; inflation: number }) => void }) => (
-  <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+const sliderClass = "w-full accent-primary"
+
+function SliderRow({ label, display, children }: { label: string; display: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label>{label}</Label>
+        <span className="tnum text-sm font-medium">{display}</span>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+const QuickProfile = ({ onSelect }: { onSelect: (v: { initial: number; monthly: number; rate: number; years: number; inflation: number }) => void }) => {
+  const t = useT()
+  return (
+  <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="group" aria-label={t("sim.quickAria")}>
     {[
-      { label: "Conservador", initial: 10000, monthly: 2000, rate: 6, years: 20, inflation: 3 },
-      { label: "Moderado", initial: 25000, monthly: 5000, rate: 8, years: 20, inflation: 3 },
-      { label: "Agresivo", initial: 50000, monthly: 10000, rate: 12, years: 20, inflation: 3 },
-      { label: "FIRE básico", initial: 0, monthly: 15000, rate: 8, years: 15, inflation: 3 },
+      { label: t("sim.profile.conservative"), initial: 10000, monthly: 2000, rate: 6, years: 20, inflation: 3 },
+      { label: t("sim.profile.moderate"), initial: 25000, monthly: 5000, rate: 8, years: 20, inflation: 3 },
+      { label: t("sim.profile.aggressive"), initial: 50000, monthly: 10000, rate: 12, years: 20, inflation: 3 },
+      { label: t("sim.profile.fire"), initial: 0, monthly: 15000, rate: 8, years: 15, inflation: 3 },
     ].map((p) => (
-      <Card key={p.label} className="cursor-pointer hover:border-primary transition-colors" onClick={() => onSelect(p)}>
-        <CardContent className="p-3 text-center">
-          <p className="text-xs font-medium">{p.label}</p>
-          <p className="text-[10px] text-muted-foreground">{p.rate}% / {p.years}a</p>
-          <p className="text-xs font-bold text-emerald-600 mt-1">
-            {formatCurrency(p.monthly)}/mes
-          </p>
-        </CardContent>
-      </Card>
+      <button
+        key={p.label}
+        type="button"
+        onClick={() => onSelect(p)}
+        className="rounded-lg border border-line bg-surface p-3 text-center shadow-card transition-colors hover:border-muted"
+      >
+        <p className="text-xs font-medium">{p.label}</p>
+        <p className="tnum text-[10px] text-muted">{p.rate}% / {p.years}a</p>
+        <p className="tnum mt-1 text-xs font-bold text-income">
+          {t("sim.perMonth", { amount: `$${p.monthly.toLocaleString("es-MX")}` })}
+        </p>
+      </button>
     ))}
   </div>
-)
+  )
+}
 
 export default function SimulatorPage() {
+  const t = useT()
   const [activeTab, setActiveTab] = useState("compound")
   const [initial, setInitial] = useState(10000)
   const [monthly, setMonthly] = useState(5000)
@@ -132,159 +156,128 @@ export default function SimulatorPage() {
   const debtLast = debtData[debtData.length - 1]
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Simulador Financiero</h1>
-        <p className="text-muted-foreground">Proyecta el futuro de tu dinero</p>
-      </div>
+    <div className="animate-rise space-y-4">
+      <PageHeader
+        title={t("sim.pageTitle")}
+        description={t("sim.pageDesc")}
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="compound">Interés Compuesto</TabsTrigger>
-          <TabsTrigger value="debt">Pago de Deudas</TabsTrigger>
+          <TabsTrigger value="compound">{t("sim.tab.compound")}</TabsTrigger>
+          <TabsTrigger value="debt">{t("sim.tab.debt")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="compound" className="space-y-6 mt-6">
+        <TabsContent value="compound" className="mt-4 space-y-4">
           <QuickProfile onSelect={(p) => { setInitial(p.initial); setMonthly(p.monthly); setRate(p.rate); setYears(p.years); setInflation(p.inflation) }} />
 
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-1">
-              <CardHeader>
-                <CardTitle>Parámetros</CardTitle>
-                <CardDescription>Ajusta los valores para simular</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Capital inicial</Label><span className="text-sm font-medium">{formatCurrency(initial)}</span></div>
-                  <input type="range" value={initial} onChange={(e) => setInitial(Number(e.target.value))} min={0} max={500000} step={1000} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Aporte mensual</Label><span className="text-sm font-medium">{formatCurrency(monthly)}</span></div>
-                  <input type="range" value={monthly} onChange={(e) => setMonthly(Number(e.target.value))} min={0} max={50000} step={500} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Rendimiento anual</Label><span className="text-sm font-medium">{rate}%</span></div>
-                  <input type="range" value={rate} onChange={(e) => setRate(Number(e.target.value))} min={1} max={30} step={0.5} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Años</Label><span className="text-sm font-medium">{years}</span></div>
-                  <input type="range" value={years} onChange={(e) => setYears(Number(e.target.value))} min={1} max={40} step={1} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Inflación anual</Label><span className="text-sm font-medium">{inflation}%</span></div>
-                  <input type="range" value={inflation} onChange={(e) => setInflation(Number(e.target.value))} min={0} max={15} step={0.5} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-              </CardContent>
-            </Card>
+          <div className="grid gap-3 lg:grid-cols-3">
+            <section aria-label={t("sim.params")} className="rounded-lg border border-line bg-surface p-4 shadow-card lg:col-span-1">
+              <h2 className="text-sm font-semibold tracking-tight">{t("sim.params")}</h2>
+              <p className="text-[13px] text-muted">{t("sim.paramsDesc")}</p>
+              <div className="mt-4 space-y-5">
+                <SliderRow label={t("sim.initialCapital")} display={`$${initial.toLocaleString("es-MX")}`}>
+                  <input type="range" aria-label={t("sim.initialCapital")} value={initial} onChange={(e) => setInitial(Number(e.target.value))} min={0} max={500000} step={1000} className={sliderClass} />
+                </SliderRow>
+                <SliderRow label={t("sim.monthlyContribution")} display={`$${monthly.toLocaleString("es-MX")}`}>
+                  <input type="range" aria-label={t("sim.monthlyContribution")} value={monthly} onChange={(e) => setMonthly(Number(e.target.value))} min={0} max={50000} step={500} className={sliderClass} />
+                </SliderRow>
+                <SliderRow label={t("sim.annualReturn")} display={`${rate}%`}>
+                  <input type="range" aria-label={t("sim.annualReturn")} value={rate} onChange={(e) => setRate(Number(e.target.value))} min={1} max={30} step={0.5} className={sliderClass} />
+                </SliderRow>
+                <SliderRow label={t("sim.yearsLabel")} display={`${years}`}>
+                  <input type="range" aria-label={t("sim.yearsLabel")} value={years} onChange={(e) => setYears(Number(e.target.value))} min={1} max={40} step={1} className={sliderClass} />
+                </SliderRow>
+                <SliderRow label={t("sim.annualInflation")} display={`${inflation}%`}>
+                  <input type="range" aria-label={t("sim.annualInflation")} value={inflation} onChange={(e) => setInflation(Number(e.target.value))} min={0} max={15} step={0.5} className={sliderClass} />
+                </SliderRow>
+              </div>
+            </section>
 
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Proyección de crecimiento</CardTitle>
-                <CardDescription>Valor nominal + ajustado por inflación</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <ChartCard
+              title={t("sim.growthTitle")}
+              description={t("sim.growthDesc")}
+              className="lg:col-span-2"
+              empty={projection.length === 0 ? t("sim.growthEmpty") : undefined}
+            >
+              {projection.length > 0 && (
                 <ResponsiveContainer width="100%" height={320}>
-                  <ComposedChart data={projection}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="year" className="text-xs" tickFormatter={(v) => `Año ${v}`} />
-                    <YAxis className="text-xs" tickFormatter={(v) => formatCurrency(v).replace(",", "")} />
+                  <ComposedChart data={projection} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid {...chartGridProps} />
+                    <XAxis dataKey="year" {...chartAxisProps} tickFormatter={(v) => t("sim.yearTick", { n: v })} />
+                    <YAxis {...chartAxisProps} width={64} tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`} />
                     <Tooltip
-                      formatter={(value: any) => formatCurrency(value as number)}
-                      contentStyle={{ borderRadius: "8px", border: "1px solid hsl(var(--border))" }}
+                      formatter={(value) => formatCurrency(value as number)}
+                      contentStyle={chartTooltipStyle}
                     />
-                    <Legend />
-                    <Area type="monotone" dataKey="balance" name="Valor nominal" fill="#10b981" stroke="#10b981" fillOpacity={0.15} strokeWidth={2} />
-                    <Line type="monotone" dataKey="realValue" name="Valor real" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                    <Bar dataKey="contributed" name="Aportado" fill="#3b82f6" opacity={0.3} radius={[2, 2, 0, 0]} />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+                    <Area type="monotone" dataKey="balance" name={t("sim.legendNominal")} fill={C.income} stroke={C.income} fillOpacity={0.12} strokeWidth={2} />
+                    <Line type="monotone" dataKey="realValue" name={t("sim.legendReal")} stroke={C.warning} strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                    <Bar dataKey="contributed" name={t("sim.legendContributed")} fill={C.info} opacity={0.35} radius={[2, 2, 0, 0]} />
                   </ComposedChart>
                 </ResponsiveContainer>
-              </CardContent>
-            </Card>
+              )}
+            </ChartCard>
           </div>
 
           {lastRow && (
-            <div className="grid gap-4 md:grid-cols-4">
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total acumulado</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold text-emerald-600">{formatCurrency(lastRow.balance)}</p></CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total aportado</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold">{formatCurrency(lastRow.contributed)}</p></CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Intereses generados</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold text-blue-600">{formatCurrency(lastRow.interest)}</p></CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Valor real (hoy)</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold text-amber-600">{formatCurrency(lastRow.realValue)}</p></CardContent>
-              </Card>
-            </div>
+            <section aria-label={t("sim.resultAria")} className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface p-5 shadow-card lg:grid-cols-4">
+              <Metric label={t("sim.totalAccumulated")} value={<CurrencyDisplay value={lastRow.balance} tone="income" />} />
+              <Metric label={t("sim.totalContributed")} value={<CurrencyDisplay value={lastRow.contributed} />} />
+              <Metric label={t("sim.interestGenerated")} value={<CurrencyDisplay value={lastRow.interest} tone="info" />} />
+              <Metric label={t("sim.realValue")} value={<CurrencyDisplay value={lastRow.realValue} tone="warning" />} />
+            </section>
           )}
         </TabsContent>
 
-        <TabsContent value="debt" className="space-y-6 mt-6">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-1">
-              <CardHeader>
-                <CardTitle>Parámetros de deuda</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Deuda total</Label><span className="text-sm font-medium">{formatCurrency(debt)}</span></div>
-                  <input type="range" value={debt} onChange={(e) => setDebt(Number(e.target.value))} min={1000} max={500000} step={1000} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Pago mensual</Label><span className="text-sm font-medium">{formatCurrency(debtPayment)}</span></div>
-                  <input type="range" value={debtPayment} onChange={(e) => setDebtPayment(Number(e.target.value))} min={500} max={50000} step={500} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between"><Label>Tasa de interés anual</Label><span className="text-sm font-medium">{debtRate}%</span></div>
-                  <input type="range" value={debtRate} onChange={(e) => setDebtRate(Number(e.target.value))} min={1} max={50} step={0.5} className="w-full h-2 bg-muted rounded-lg appearance-none cursor-pointer accent-primary" />
-                </div>
-              </CardContent>
-            </Card>
+        <TabsContent value="debt" className="mt-4 space-y-4">
+          <div className="grid gap-3 lg:grid-cols-3">
+            <section aria-label={t("sim.debtParamsAria")} className="rounded-lg border border-line bg-surface p-4 shadow-card lg:col-span-1">
+              <h2 className="text-sm font-semibold tracking-tight">{t("sim.debtParams")}</h2>
+              <div className="mt-4 space-y-5">
+                <SliderRow label={t("sim.totalDebt")} display={`$${debt.toLocaleString("es-MX")}`}>
+                  <input type="range" aria-label={t("sim.totalDebt")} value={debt} onChange={(e) => setDebt(Number(e.target.value))} min={1000} max={500000} step={1000} className={sliderClass} />
+                </SliderRow>
+                <SliderRow label={t("sim.monthlyPayment")} display={`$${debtPayment.toLocaleString("es-MX")}`}>
+                  <input type="range" aria-label={t("sim.monthlyPayment")} value={debtPayment} onChange={(e) => setDebtPayment(Number(e.target.value))} min={500} max={50000} step={500} className={sliderClass} />
+                </SliderRow>
+                <SliderRow label={t("sim.annualRate")} display={`${debtRate}%`}>
+                  <input type="range" aria-label={t("sim.annualRate")} value={debtRate} onChange={(e) => setDebtRate(Number(e.target.value))} min={1} max={50} step={0.5} className={sliderClass} />
+                </SliderRow>
+              </div>
+            </section>
 
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Plan de pago</CardTitle>
-                <CardDescription>Saldo restante y progreso de pago</CardDescription>
-              </CardHeader>
-              <CardContent>
+            <ChartCard
+              title={t("sim.paymentPlan")}
+              description={t("sim.paymentPlanDesc")}
+              className="lg:col-span-2"
+              empty={debtData.length === 0 ? t("sim.paymentPlanEmpty") : undefined}
+            >
+              {debtData.length > 0 && (
                 <ResponsiveContainer width="100%" height={320}>
-                  <BarChart data={debtData}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="month" className="text-xs" tickFormatter={(v) => `M ${v}`} />
-                    <YAxis className="text-xs" tickFormatter={(v) => formatCurrency(v).replace(",", "")} />
+                  <BarChart data={debtData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid {...chartGridProps} />
+                    <XAxis dataKey="month" {...chartAxisProps} tickFormatter={(v) => t("sim.monthTick", { n: v })} />
+                    <YAxis {...chartAxisProps} width={64} tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`} />
                     <Tooltip
-                      formatter={(value: any) => formatCurrency(value as number)}
-                      contentStyle={{ borderRadius: "8px", border: "1px solid hsl(var(--border))" }}
+                      formatter={(value) => formatCurrency(value as number)}
+                      contentStyle={chartTooltipStyle}
                     />
-                    <Legend />
-                    <Bar dataKey="paid" name="Total pagado" fill="#10b981" radius={[4, 4, 0, 0]} stackId="a" />
-                    <Bar dataKey="balance" name="Saldo restante" fill="#ef4444" radius={[4, 4, 0, 0]} stackId="a" />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="paid" name={t("sim.totalPaid")} fill={C.income} radius={[4, 4, 0, 0]} stackId="a" />
+                    <Bar dataKey="balance" name={t("sim.remainingBalance")} fill={C.expense} radius={[4, 4, 0, 0]} stackId="a" />
                   </BarChart>
                 </ResponsiveContainer>
-              </CardContent>
-            </Card>
+              )}
+            </ChartCard>
           </div>
 
           {debtLast && (
-            <div className="grid gap-4 md:grid-cols-3">
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Tiempo para liquidar</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold">{Math.ceil(debtLast.month / 12)} años ({debtLast.month} meses)</p></CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Total a pagar</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold text-red-600">{formatCurrency(debtLast.paid)}</p></CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Intereses totales</CardTitle></CardHeader>
-                <CardContent><p className="text-xl font-bold text-amber-600">{formatCurrency(debtLast.interestPaid)}</p></CardContent>
-              </Card>
-            </div>
+            <section aria-label={t("sim.debtSummaryAria")} className="grid gap-4 rounded-lg border border-line bg-surface p-5 shadow-card md:grid-cols-3">
+              <Metric label={t("sim.timeToPayoff")} value={<span>{t("sim.yearsUnit", { n: Math.ceil(debtLast.month / 12) })} <span className="text-sm font-normal text-muted">{t("sim.monthsUnit", { n: debtLast.month })}</span></span>} />
+              <Metric label={t("sim.totalToPay")} value={<CurrencyDisplay value={debtLast.paid} tone="expense" />} />
+              <Metric label={t("sim.totalInterest")} value={<CurrencyDisplay value={debtLast.interestPaid} tone="warning" />} />
+            </section>
           )}
         </TabsContent>
       </Tabs>
