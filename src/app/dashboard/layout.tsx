@@ -7,6 +7,7 @@ import {
   LayoutDashboard, ArrowLeftRight, Landmark, CalendarDays, Target, Goal,
   FolderKanban, Receipt, BarChart3, ShieldCheck, Bitcoin, Building2,
   Columns3, StickyNote, FlaskConical, Sparkles, Tags, Settings,
+  LineChart, Briefcase,
   LogOut, Menu, Search, ChevronLeft,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -43,6 +44,8 @@ const groups = [
     links: [
       { href: "/dashboard/reports", label: "nav.reports", icon: BarChart3 },
       { href: "/dashboard/taxes", label: "nav.taxes", icon: ShieldCheck },
+      { href: "/dashboard/research", label: "nav.research", icon: LineChart },
+      { href: "/dashboard/portfolio", label: "nav.portfolio", icon: Briefcase },
       { href: "/dashboard/crypto", label: "nav.crypto", icon: Bitcoin },
       { href: "/dashboard/bank", label: "nav.bank", icon: Building2 },
     ],

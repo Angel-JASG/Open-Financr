@@ -14,7 +14,7 @@ import { toast } from "sonner"
 
 interface Props {
   user: { id: string; name: string; email: string; image: string | null }
-  org: { id: string; name: string; type: string; currency: string; emergencyFundMonths: number; riskProfile: string | null }
+  org: { id: string; name: string; type: string; currency: string; emergencyFundMonths: number; riskProfile: string | null; stockProvider: string | null }
   members: { id: string; role: string; user: { id: string; name: string; email: string; image: string | null } }[]
   hasRecoveryCode: boolean
   invitations: { id: string; email: string; role: string; token: string; expiresAt: string }[]
@@ -32,6 +32,8 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
   const [name, setName] = useState(user.name)
   const [imageUrl, setImageUrl] = useState(user.image || "")
   const [emergencyMonths, setEmergencyMonths] = useState(org.emergencyFundMonths)
+  const [stockProvider, setStockProvider] = useState(org.stockProvider ?? "yahoo")
+  const [stockKey, setStockKey] = useState("")
   const [saving, setSaving] = useState(false)
   const [recoveryCode, setRecoveryCode] = useState("")
   const [showNewCode, setShowNewCode] = useState(false)
@@ -43,6 +45,7 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
 
   async function saveProfile() { setSaving(true); await fetch("/api/user/profile", { method: "PUT", body: JSON.stringify({ name, image: imageUrl || null }), headers: { "Content-Type": "application/json" } }); setSaving(false); toast.success(t("settings.savedProfile")); router.refresh() }
   async function saveOrgSettings() { setSaving(true); await fetch("/api/org/settings", { method: "PUT", body: JSON.stringify({ emergencyFundMonths: emergencyMonths }), headers: { "Content-Type": "application/json" } }); setSaving(false); toast.success(t("settings.savedOrg")); router.refresh() }
+  async function saveStockSettings() { setSaving(true); await fetch("/api/org/settings", { method: "PUT", body: JSON.stringify({ stockProvider, ...(stockKey ? { stockProviderKey: stockKey } : {}) }), headers: { "Content-Type": "application/json" } }); setSaving(false); setStockKey(""); toast.success(t("settings.stocks.saved")); router.refresh() }
 
   async function generateRecoveryCode() {
     const res = await fetch("/api/auth/recovery-code", { method: "POST" })
@@ -136,6 +139,25 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
             <dd><Badge variant="outline">{org.riskProfile === "conservative" ? t("settings.risk.conservative") : org.riskProfile === "moderate" ? t("settings.risk.moderate") : org.riskProfile === "aggressive" ? t("settings.risk.aggressive") : t("settings.risk.none")}</Badge></dd>
           </div>
         </dl>
+      </section>
+
+      <section aria-label={t("settings.stocks.title")} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+        <SectionHeader title={t("settings.stocks.title")} description={t("settings.stocks.desc")} />
+        <div className="mt-3 space-y-3">
+          <FormField label={t("settings.stocks.provider")} htmlFor="set-stock-provider">
+            <NativeSelect id="set-stock-provider" value={stockProvider} onChange={setStockProvider}>
+              <option value="yahoo">Yahoo Finance</option>
+              <option value="finnhub">Finnhub</option>
+              <option value="manual">{t("settings.stocks.manual")}</option>
+            </NativeSelect>
+          </FormField>
+          {stockProvider === "finnhub" && (
+            <FormField label={t("settings.stocks.key")} htmlFor="set-stock-key" hint={t("settings.stocks.keyHint")}>
+              <Input id="set-stock-key" value={stockKey} onChange={(e) => setStockKey(e.target.value)} placeholder="••••••••" className="border-line bg-surface" />
+            </FormField>
+          )}
+          <Button onClick={saveStockSettings} disabled={saving}>{saving ? t("settings.saving") : t("settings.save")}</Button>
+        </div>
       </section>
 
       <section aria-label={t("settings.membersAria")} className="rounded-lg border border-line bg-surface p-4 shadow-card">

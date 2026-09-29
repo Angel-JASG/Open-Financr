@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { YahooProvider } from "@/lib/stocks/providers/yahoo"
 
 // ponytail: free public APIs with caching, retry, and proper error handling
 export async function GET(req: Request) {
@@ -6,6 +7,25 @@ export async function GET(req: Request) {
   const type = searchParams.get("type") || "rates"
 
   try {
+    if (type === "stocks") {
+      const symbols = (searchParams.get("symbols") || "AAPL")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 20)
+      const provider = new YahooProvider()
+      const quotes = await Promise.all(
+        symbols.map(async (symbol) => {
+          try {
+            return await provider.quote(symbol)
+          } catch {
+            return { symbol, price: 0, currency: "USD", changePct: 0 }
+          }
+        }),
+      )
+      return NextResponse.json({ quotes })
+    }
+
     if (type === "rates") {
       const res = await fetch("https://open.er-api.com/v6/latest/USD", {
         next: { revalidate: 3600 },

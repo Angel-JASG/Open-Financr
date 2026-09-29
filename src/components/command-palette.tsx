@@ -8,6 +8,7 @@ import {
   LayoutDashboard, ArrowLeftRight, Landmark, CalendarDays, Target, Goal,
   FolderKanban, Receipt, BarChart3, ShieldCheck, Bitcoin, Building2,
   Columns3, StickyNote, FlaskConical, Sparkles, Tags, Settings,
+  LineChart, Briefcase,
   Plus, ArrowRightLeft, SunMoon, LogOut, Search, Check,
 } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -33,6 +34,8 @@ const pages: PageDef[] = [
   { labelKey: "nav.invoices", hintKey: "cp.hint.invoices", href: "/dashboard/invoices", icon: Receipt },
   { labelKey: "nav.reports", hintKey: "cp.hint.reports", href: "/dashboard/reports", icon: BarChart3 },
   { labelKey: "nav.taxes", hintKey: "cp.hint.taxes", href: "/dashboard/taxes", icon: ShieldCheck },
+  { labelKey: "nav.research", hintKey: "cp.hint.research", href: "/dashboard/research", icon: LineChart },
+  { labelKey: "nav.portfolio", hintKey: "cp.hint.portfolio", href: "/dashboard/portfolio", icon: Briefcase },
   { labelKey: "nav.crypto", hintKey: "cp.hint.crypto", href: "/dashboard/crypto", icon: Bitcoin },
   { labelKey: "nav.bank", hintKey: "cp.hint.bank", href: "/dashboard/bank", icon: Building2 },
   { labelKey: "nav.kanban", hintKey: "cp.hint.kanban", href: "/dashboard/kanban", icon: Columns3 },

@@ -91,6 +91,11 @@ npm run dev
 - **Roles** — Owner, Admin, Member. Gestión de miembros desde Settings
 - **Perfil de riesgo** — Cuestionario 5 preguntas → recomendación personalizada
 
+### 📈 Inversiones
+- **Laboratorio de research** — Ficha por empresa con fundamentales por año, entorno, sentimiento, tesis y plan de salida. Score 0-100 y semáforo comprar / vigilar / descartar.
+- **Datos automáticos** — Yahoo Finance por defecto (sin API key; USA y BMV) o Finnhub con tu API key (se guarda cifrada en *Configuración → Datos de mercado*). Entrada manual siempre disponible.
+- **Portafolio** — Posiciones con ganancia/pérdida y seguimiento trimestral.
+
 ### 🛠 Herramientas
 - **Crypto Portfolio** — Precios en tiempo real (CoinGecko), tracking de ganancia/pérdida
 - **Kanban** — Drag-and-drop entre columnas, prioridades

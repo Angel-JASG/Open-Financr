@@ -11,7 +11,12 @@ export default async function SettingsPage() {
   if (!session?.user?.id) redirect("/login")
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    include: { activeOrg: true, recoveryCode: true },
+    include: {
+      recoveryCode: true,
+      activeOrg: {
+        select: { id: true, name: true, type: true, currency: true, emergencyFundMonths: true, riskProfile: true, stockProvider: true },
+      },
+    },
   })
   if (!user) redirect("/login")
 

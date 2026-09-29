@@ -55,6 +55,8 @@ model Organization {
   fiscalYearStart Int            @default(1)
   emergencyFundMonths Int        @default(3)
   riskProfile     String?        // conservative | moderate | aggressive
+  stockProvider   String?        // yahoo | finnhub | manual
+  stockProviderKey String?       // encrypted API key for key-based providers
   activeUsers     User[]         @relation("ActiveOrg")
   members         Membership[]
   accounts        Account[]
@@ -73,6 +75,9 @@ model Organization {
   invitations     Invitation[]
   invoices        Invoice[]
   categoryRules   CategoryRule[]
+  companies       Company[]
+  stockPositions  StockPosition[]
+  companyReviews  CompanyReview[]
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 }
@@ -90,6 +95,7 @@ model Account {
   organization   Organization  @relation(fields: [organizationId], references: [id])
   transactions   Transaction[]
   transfers      Transaction[] @relation("AccountTransfers")
+  stockPositions StockPosition[] @relation("AccountStockPositions")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -286,6 +292,143 @@ model CryptoHolding {
   organization   Organization @relation(fields: [organizationId], references: [id])
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model Company {
+  id             String            @id @default(cuid())
+  ticker         String
+  name           String
+  exchange       String?
+  sector         String?
+  country        String            @default("US")
+  currency       String            @default("USD")
+  website        String?
+  description    String            @default("") // what it sells and how it makes money
+  ceo            String?
+  employees      Int?
+  moatScore      Int               @default(0) // 0..5
+  isWatchlist    Boolean           @default(true)
+  price          Decimal? // last quote
+  peRatio        Decimal?
+  sectorPe       Decimal? // manual or sector average, used by the score
+  priceToFcf     Decimal?
+  lastQuoteAt    DateTime?
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  financials     CompanyFinancial[]
+  env            CompanyEnv?
+  sentiment      CompanySentiment?
+  thesis         CompanyThesis?
+  positions      StockPosition[]
+  reviews        CompanyReview[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([organizationId, ticker])
+  @@index([organizationId])
+}
+
+model CompanyFinancial {
+  id                String   @id @default(cuid())
+  companyId         String
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  year              Int
+  revenue           Decimal  @default(0)
+  netIncome         Decimal  @default(0)
+  fcf               Decimal  @default(0)
+  ebitda            Decimal  @default(0)
+  debt              Decimal  @default(0)
+  cash              Decimal  @default(0)
+  equity            Decimal  @default(0)
+  currentAssets     Decimal  @default(0)
+  currentLiabilities Decimal @default(0)
+  shares            Decimal  @default(0)
+  dividendPerShare  Decimal  @default(0)
+  source            String   @default("manual") // manual | yahoo | finnhub
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([companyId, year])
+  @@index([companyId])
+}
+
+model CompanyEnv {
+  id             String   @id @default(cuid())
+  companyId      String   @unique
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  competitors    String?
+  marketShare    Decimal?
+  dependence     String? // dependency on 1-2 clients/suppliers
+  regulationRisk Int      @default(0) // 0..5
+  keyInvestors   String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model CompanySentiment {
+  id            String   @id @default(cuid())
+  companyId     String   @unique
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  glassdoor     Decimal? // 1..5
+  productScore  Int? // 1..5
+  analystBuyPct Int? // 0..100
+  targetPrice   Decimal?
+  hype          Int      @default(0) // 0..5
+  shortInterest Decimal?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CompanyThesis {
+  id            String    @id @default(cuid())
+  companyId     String    @unique
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  thesis        String    @default("")
+  risks         String[]  @default([]) // top 3 risks
+  invalidation  String?
+  fairPrice     Decimal?
+  entryPrice    Decimal?
+  stopLoss      Decimal?
+  takeProfit    Decimal?
+  positionPct   Decimal?
+  decision      String    @default("watch") // buy | watch | reject
+  nextReviewAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model StockPosition {
+  id               String       @id @default(cuid())
+  companyId        String
+  company          Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  accountId        String?
+  account          Account?     @relation("AccountStockPositions", fields: [accountId], references: [id])
+  shares           Decimal
+  purchasePrice    Decimal
+  purchaseCurrency String       @default("USD")
+  notes            String?
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model CompanyReview {
+  id             String       @id @default(cuid())
+  companyId      String
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  date           DateTime     @default(now())
+  summary        String       @default("")
+  action         String       @default("hold") // buy | hold | sell
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
 
   @@index([organizationId])
 }

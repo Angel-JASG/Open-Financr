@@ -26,6 +26,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   projects, risk profile, AI assistant, simulator), notifications, command
   palette, the tax AI prompt, and shared finance/dashboard components.
 - DB indexes on `organizationId` (+ `date` for transactions/events).
+- Investment lab (`/dashboard/research`): 7-phase company research stored per
+  organization — profile, annual financials, environment, sentiment, thesis and
+  review log — with a pure 0-100 score engine (`src/lib/stocks/score.ts`) and a
+  buy/watch/reject traffic light. Valuation is a multiplier and sentiment is
+  contrarian; hard gates (3y negative FCF, debt/EBITDA > 4, missing valuation)
+  can veto the score. Runnable check in `scripts/self-check.ts`.
+- Stock portfolio (`/dashboard/portfolio`) with per-position P&L.
+- Pluggable market data (`src/lib/stocks/providers/`, mirrors the bank provider
+  pattern): Yahoo Finance by default (no API key, US + BMX), optional Finnhub
+  key configured per organization in Settings, and a manual/offline fallback.
+  `GET /api/market?type=stocks&symbols=AAPL,MSFT` now returns real quotes.
+- Auto-refresh endpoint per company and for the whole watchlist, plus a warning
+  notification when a followed company deteriorates into the reject range.
 
 ### Accessibility
 - Skip-to-content link and focusable `main` in the dashboard.

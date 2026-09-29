@@ -104,6 +104,86 @@ export const cryptoSchema = z.object({
   notes: z.string().max(2000).nullish(),
 })
 
+export const companySchema = z.object({
+  ticker: z.string().min(1).max(20),
+  name: z.string().min(1).max(160).optional(),
+  exchange: z.string().max(40).nullish(),
+  sector: z.string().max(80).nullish(),
+  country: z.string().length(2).optional(),
+  currency: z.string().length(3).optional(),
+  website: z.string().max(300).nullish(),
+  description: z.string().max(2000).optional(),
+  ceo: z.string().max(160).nullish(),
+  employees: z.coerce.number().int().min(0).max(10_000_000).nullish(),
+  moatScore: z.coerce.number().int().min(0).max(5).optional(),
+  isWatchlist: z.boolean().optional(),
+  sectorPe: money.nullish(),
+})
+
+export const companyUpdateSchema = companySchema.partial()
+
+export const companyFinancialSchema = z.object({
+  year: z.coerce.number().int().min(1900).max(2100),
+  revenue: money.optional(),
+  netIncome: money.optional(),
+  fcf: money.optional(),
+  ebitda: money.optional(),
+  debt: money.optional(),
+  cash: money.optional(),
+  equity: money.optional(),
+  currentAssets: money.optional(),
+  currentLiabilities: money.optional(),
+  shares: money.optional(),
+  dividendPerShare: money.optional(),
+  source: z.string().max(30).optional(),
+})
+
+export const companyEnvSchema = z.object({
+  competitors: z.string().max(2000).nullish(),
+  marketShare: money.nullish(),
+  dependence: z.string().max(2000).nullish(),
+  regulationRisk: z.coerce.number().int().min(0).max(5).optional(),
+  keyInvestors: z.string().max(2000).nullish(),
+  notes: z.string().max(5000).nullish(),
+})
+
+export const companySentimentSchema = z.object({
+  glassdoor: z.coerce.number().min(0).max(5).nullish(),
+  productScore: z.coerce.number().int().min(1).max(5).nullish(),
+  analystBuyPct: z.coerce.number().int().min(0).max(100).nullish(),
+  targetPrice: money.nullish(),
+  hype: z.coerce.number().int().min(0).max(5).optional(),
+  shortInterest: money.nullish(),
+  notes: z.string().max(5000).nullish(),
+})
+
+export const companyThesisSchema = z.object({
+  thesis: z.string().max(5000).optional(),
+  risks: z.array(z.string().max(300)).max(10).optional(),
+  invalidation: z.string().max(2000).nullish(),
+  fairPrice: money.nullish(),
+  entryPrice: money.nullish(),
+  stopLoss: money.nullish(),
+  takeProfit: money.nullish(),
+  positionPct: money.nullish(),
+  decision: z.enum(["buy", "watch", "reject"]).optional(),
+  nextReviewAt: z.coerce.date().nullish(),
+})
+
+export const stockPositionSchema = z.object({
+  companyId: id,
+  accountId: optionalId,
+  shares: money,
+  purchasePrice: money,
+  purchaseCurrency: z.string().length(3).optional(),
+  notes: z.string().max(2000).nullish(),
+})
+
+export const companyReviewSchema = z.object({
+  summary: z.string().min(1).max(5000),
+  action: z.enum(["buy", "hold", "sell"]).optional(),
+})
+
 export const clientSchema = z.object({
   name: z.string().min(1).max(160),
   rfc: z.string().max(20).nullish(),
@@ -157,6 +237,8 @@ export const orgSettingsSchema = z.object({
   fiscalYearStart: z.coerce.number().int().min(1).max(12).optional(),
   emergencyFundMonths: z.coerce.number().int().min(0).max(60).optional(),
   riskProfile: z.enum(["conservative", "moderate", "aggressive"]).nullish(),
+  stockProvider: z.enum(["yahoo", "finnhub", "manual"]).nullish(),
+  stockProviderKey: z.string().max(200).nullish(),
 })
 
 export const organizationSchema = z.object({
