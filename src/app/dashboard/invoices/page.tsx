@@ -9,6 +9,7 @@ import { PageHeader, EmptyState } from "@/components/finance/primitives"
 import { CurrencyDisplay } from "@/components/finance/currency-display"
 import { CreateInvoiceDialog } from "@/components/invoices/create-invoice-dialog"
 import { getT } from "@/lib/i18n-server"
+import { Disclaimer } from "@/components/finance/disclaimer"
 
 export default async function InvoicesPage() {
   const session = await auth()
@@ -27,6 +28,7 @@ export default async function InvoicesPage() {
 
   return (
     <div className="animate-rise space-y-4">
+      <Disclaimer textKey="disclaimer.invoices" />
       <PageHeader
         title={t("inv.title")}
         description={t("inv.desc")}

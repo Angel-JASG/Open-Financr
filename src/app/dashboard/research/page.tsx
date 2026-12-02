@@ -12,6 +12,7 @@ import { FormField } from "@/components/finance/form-field"
 import { CreateDialog } from "@/components/finance/create-dialog"
 import { VerdictBadge } from "@/components/research/verdict-badge"
 import { useT } from "@/components/i18n-provider"
+import { Disclaimer } from "@/components/finance/disclaimer"
 import type { CompanyRow } from "@/lib/stocks/types"
 
 const pct = (n: number | null) => (n == null ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`)
@@ -68,6 +69,7 @@ export default function ResearchPage() {
 
   return (
     <div className="animate-rise space-y-5">
+      <Disclaimer textKey="disclaimer.financial" />
       <PageHeader
         title={t("research.title")}
         description={t("research.desc")}
@@ -152,7 +154,7 @@ export default function ResearchPage() {
 
       <p className="flex items-center gap-1.5 text-xs text-muted">
         <Plus className="h-3 w-3" aria-hidden />
-        Yahoo Finance · sin API key
+        {t("research.providerHint")}
       </p>
     </div>
   )

@@ -32,7 +32,7 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
   const [name, setName] = useState(user.name)
   const [imageUrl, setImageUrl] = useState(user.image || "")
   const [emergencyMonths, setEmergencyMonths] = useState(org.emergencyFundMonths)
-  const [stockProvider, setStockProvider] = useState(org.stockProvider ?? "yahoo")
+  const [stockProvider, setStockProvider] = useState(org.stockProvider ?? "manual")
   const [stockKey, setStockKey] = useState("")
   const [saving, setSaving] = useState(false)
   const [recoveryCode, setRecoveryCode] = useState("")
@@ -146,11 +146,14 @@ export function SettingsContent({ user, org, members, hasRecoveryCode, invitatio
         <div className="mt-3 space-y-3">
           <FormField label={t("settings.stocks.provider")} htmlFor="set-stock-provider">
             <NativeSelect id="set-stock-provider" value={stockProvider} onChange={setStockProvider}>
+              <option value="manual">{t("settings.stocks.manual")}</option>
               <option value="yahoo">Yahoo Finance</option>
               <option value="finnhub">Finnhub</option>
-              <option value="manual">{t("settings.stocks.manual")}</option>
             </NativeSelect>
           </FormField>
+          {stockProvider === "yahoo" && (
+            <p className="text-xs text-muted">{t("settings.stocks.yahooHint")}</p>
+          )}
           {stockProvider === "finnhub" && (
             <FormField label={t("settings.stocks.key")} htmlFor="set-stock-key" hint={t("settings.stocks.keyHint")}>
               <Input id="set-stock-key" value={stockKey} onChange={(e) => setStockKey(e.target.value)} placeholder="••••••••" className="border-line bg-surface" />

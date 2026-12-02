@@ -571,8 +571,11 @@ const es = {
   "crypto.reference": "Precio de compra como referencia",
   "crypto.deleteAria": "Eliminar {name}",
 
-  "inv.title": "Facturación",
-  "inv.desc": "Emite recibos y documentos de venta",
+  "inv.title": "Comprobantes",
+  "inv.desc": "Documentos de venta en PDF. No son facturas fiscales (CFDI) ni están timbrados.",
+  "disclaimer.financial": "Herramienta educativa. El score y las señales no son asesoría financiera ni una recomendación de compra o venta. Verifica los datos y consulta a un profesional.",
+  "disclaimer.tax": "Los cálculos de impuestos son estimaciones basadas en tu configuración. No sustituyen la asesoría de un contador ni una declaración oficial.",
+  "disclaimer.invoices": "Estos comprobantes son documentos PDF no fiscales: no son CFDI ni están timbrados ante el SAT.",
   "inv.new": "Nueva factura",
   "inv.newDesc": "Se calcula el IVA automáticamente.",
   "inv.empty.title": "Aún no hay facturas",
@@ -906,9 +909,9 @@ const es = {
   "privacy.s4.t": "4. Seguridad",
   "privacy.s4.b": "Recomendamos encarecidamente usar HTTPS, contraseñas fuertes, y mantener tu instancia actualizada. Los tokens de bancos se almacenan encriptados. La seguridad de tu servidor es tu responsabilidad.",
   "privacy.s5.t": "5. Retención y eliminación",
-  "privacy.s5.b": "Puedes eliminar tu cuenta, organización y todos los datos asociados en cualquier momento desde la configuración. No conservamos copias de respaldo fuera de tu instancia.",
+  "privacy.s5.b": "Puedes exportar tus datos en JSON y eliminar tu cuenta desde la configuración. Al eliminar la cuenta se borran las organizaciones donde eres el único miembro; si compartes una organización con más personas, primero debes transferir la propiedad. No conservamos copias de respaldo fuera de tu instancia.",
   "privacy.s6.t": "6. Cambios a esta política",
-  "privacy.s6.b": "Te notificaremos de cambios importantes a esta política mediante el repositorio de GitHub y las notas de release.",
+  "privacy.s6.b": "Te notificaremos de cambios importantes a esta política mediante el repositorio del proyecto y las notas de release.",
   "cs.soon": "Próximamente",
   "cs.hint": "Estamos trabajando en esta funcionalidad. Vuelve pronto para ver las novedades.",
 
@@ -1196,6 +1199,8 @@ Pídele al usuario que describa los impuestos de su país (tasa, si es flat o pr
   "settings.stocks.keyHint": "Se guarda cifrada. Déjalo vacío para no cambiarla.",
   "settings.stocks.saved": "Fuente guardada",
   "settings.stocks.manual": "Manual (sin conexión)",
+  "settings.stocks.yahooHint": "Yahoo Finance no ofrece una API pública y sus términos prohíben el acceso automatizado. Úsalo bajo tu responsabilidad; puede dejar de funcionar sin aviso.",
+  "research.providerHint": "El proveedor de datos se configura en Configuración → Datos de mercado.",
 } as const
 
 export type MessageKey = keyof typeof es
@@ -1768,8 +1773,11 @@ const en: Record<MessageKey, string> = {
   "crypto.reference": "Purchase price as reference",
   "crypto.deleteAria": "Delete {name}",
 
-  "inv.title": "Invoicing",
-  "inv.desc": "Issue receipts and sales documents",
+  "inv.title": "Invoices (PDF)",
+  "inv.desc": "Sales documents as PDF. Not tax invoices (CFDI) and not stamped.",
+  "disclaimer.financial": "Educational tool. Scores and signals are not financial advice or a buy/sell recommendation. Verify the data and consult a professional.",
+  "disclaimer.tax": "Tax calculations are estimates based on your configuration. They do not replace an accountant or an official filing.",
+  "disclaimer.invoices": "These documents are non-fiscal PDFs: they are not CFDI invoices and are not stamped with the tax authority.",
   "inv.new": "New invoice",
   "inv.newDesc": "VAT is calculated automatically.",
   "inv.empty.title": "No invoices yet",
@@ -2103,9 +2111,9 @@ const en: Record<MessageKey, string> = {
   "privacy.s4.t": "4. Security",
   "privacy.s4.b": "We strongly recommend using HTTPS, strong passwords, and keeping your instance up to date. Bank tokens are stored encrypted. Your server's security is your responsibility.",
   "privacy.s5.t": "5. Retention and deletion",
-  "privacy.s5.b": "You can delete your account, organization and all associated data at any time from settings. We keep no backup copies outside your instance.",
+  "privacy.s5.b": "You can export your data as JSON and delete your account from settings. Deleting your account removes every organization where you are the only member; if you share an organization with other people, transfer ownership first. We keep no backup copies outside your instance.",
   "privacy.s6.t": "6. Changes to this policy",
-  "privacy.s6.b": "We will notify you of important changes to this policy via the GitHub repository and release notes.",
+  "privacy.s6.b": "We will notify you of important changes to this policy via the project repository and release notes.",
   "cs.soon": "Coming soon",
   "cs.hint": "We're working on this feature. Check back soon for updates.",
 
@@ -2393,6 +2401,8 @@ Ask the user to describe their country's taxes (rate, flat or progressive, what 
   "settings.stocks.keyHint": "Stored encrypted. Leave blank to keep it unchanged.",
   "settings.stocks.saved": "Source saved",
   "settings.stocks.manual": "Manual (offline)",
+  "settings.stocks.yahooHint": "Yahoo Finance has no public API and its terms prohibit automated access. Use it at your own risk; it may stop working without notice.",
+  "research.providerHint": "The data provider is configured in Settings → Market data.",
 }
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = { es, en }

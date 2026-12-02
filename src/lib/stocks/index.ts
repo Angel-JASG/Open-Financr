@@ -9,11 +9,13 @@ export function getStockProvider(name: string | null | undefined, apiKey?: strin
   switch (name) {
     case "finnhub":
       return new FinnhubProvider(apiKey ?? undefined)
-    case "manual":
-      return new ManualProvider()
     case "yahoo":
-    default:
       return new YahooProvider()
+    case "manual":
+    default:
+      // Manual is the safe default: Yahoo's terms do not allow automated access,
+      // so it must be enabled explicitly by the operator.
+      return new ManualProvider()
   }
 }
 

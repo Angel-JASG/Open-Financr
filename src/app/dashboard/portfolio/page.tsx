@@ -13,6 +13,7 @@ import { NativeSelect } from "@/components/finance/native-select"
 import { CreateDialog } from "@/components/finance/create-dialog"
 import { ConfirmDelete } from "@/components/finance/confirm-delete"
 import { useT } from "@/components/i18n-provider"
+import { Disclaimer } from "@/components/finance/disclaimer"
 import type { CompanyRow, PositionRow } from "@/lib/stocks/types"
 
 type AccountOption = { id: string; name: string }
@@ -69,6 +70,7 @@ export default function PortfolioPage() {
 
   return (
     <div className="animate-rise space-y-5">
+      <Disclaimer textKey="disclaimer.financial" />
       <PageHeader
         title={t("portfolio.title")}
         description={t("portfolio.desc")}

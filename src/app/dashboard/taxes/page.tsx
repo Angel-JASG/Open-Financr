@@ -14,6 +14,7 @@ import { FormField } from "@/components/finance/form-field"
 import { NativeSelect } from "@/components/finance/native-select"
 import { Calculator } from "lucide-react"
 import { useT, useLocale } from "@/components/i18n-provider"
+import { Disclaimer } from "@/components/finance/disclaimer"
 
 interface TaxTemplate {
   id: string
@@ -197,6 +198,7 @@ export default function TaxesPage() {
 
   return (
     <div className="space-y-6">
+      <Disclaimer textKey="disclaimer.tax" />
       <PageHeader
         title={t("taxes.title")}
         description={t("taxes.desc")}
