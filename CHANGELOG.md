@@ -28,8 +28,12 @@ First public beta. Not stable: the API and schema may change.
 - Surface missing exchange rates with a warning instead of silently summing 1:1.
 - CSV import keeps legitimate duplicate rows instead of dropping them.
 - Paginated transaction list (API cursor + "load more").
-- Bank sync writes in batches, dedupes by external id and validates provider
-  payloads with zod.
+- Bank sync resolves accounts by provider id, dedupes with a unique
+  (org, account, externalId) index and validates provider payloads with zod.
+- Transaction search and type filters run on the server, with the real total.
+- Notifications upsert by a stable key, so switching language does not duplicate.
+- Register/recovery limits are per identity (plus a coarse IP cap), so one
+  attacker cannot lock everyone out.
 - Notifications translated; the placeholder AI page and its navigation removed.
 - Rate limiting and TOTP replay protection use PostgreSQL in production, so they
   are shared across instances.

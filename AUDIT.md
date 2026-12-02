@@ -283,10 +283,10 @@ La instalación con Docker **no se ejecutó** en esta auditoría; la Fase 5 la v
 | FIN-01 agregados del dashboard | ⚠️ | siguen en coma flotante; documentado |
 | FIN-02 tasas ausentes | ✅ | `convertDetailed` + aviso visible en dashboard, cuentas, reportes e ingresos |
 | FIN-03 dedupe CSV | ✅ | test unitario: conserva duplicados legítimos y omite los ya guardados |
-| FIN-04 sync bancario | ✅ | escritura por lotes, dedupe por id externo, moneda del proveedor |
+| FIN-04 sync bancario | ✅ | agrupa por cuenta del proveedor, resuelve por `externalId` y deduplica con índice único + `skipDuplicates` |
 | FIN-05 paginación | ✅ | cursor en la API + "Cargar más" en la tabla |
 | QUAL-01 lint | ✅ | `npm run lint` → 0 errores, 0 warnings |
-| TEST-01 / TEST-02 | ✅ | 26 tests Vitest (unitarios + integración) y 4 E2E |
+| TEST-01 / TEST-02 | ✅ | 27 tests Vitest (unitarios + integración) y 4 E2E |
 | LEG-02 / LEG-03 facturación y asesoría | ✅ | comprobantes no fiscales + descargos visibles |
 | LEG-04 Yahoo | ✅ | proveedor manual por defecto; Yahoo opt-in con aviso |
 | LEG-05 avisos de terceros | ✅ | LGPL, MPL, CC-BY y OFL documentados |
@@ -298,7 +298,7 @@ La instalación con Docker **no se ejecutó** en esta auditoría; la Fase 5 la v
 | S12 aislamiento por organización | ✅ | tests de jerarquía de roles y `tokenVersion` con PostgreSQL real |
 
 **Verificación final ejecutada:** `lint` 0 · `typecheck` 0 · `self-check` ok · `build` ok ·
-26 tests Vitest · 4 E2E · 20 migraciones desde cero · `prisma migrate diff` vacío ·
+27 tests Vitest · 4 E2E · 22 migraciones desde cero · `prisma migrate diff` vacío ·
 imagen Docker construida, migrada, sembrada y servida (200 / 307 a `/login`).
 Versiones: Next 16.4.6, NextAuth 5.0.0-beta.32, Prisma 7.10.1, Zod 4.6.7.
 
@@ -320,8 +320,8 @@ los metadatos de Git (PRIV-02). No se ejecutó ninguno de los dos.
 | Baja | 8 |
 
 **Veredicto:** los 6 bloqueantes están cerrados y verificados. El proyecto es un
-**candidato honesto a 0.1.0 beta**: build reproducible, 20 migraciones desde cero,
-26 tests de integración/unitarios, 4 E2E, `lint` y `typecheck` limpios, e
+**candidato honesto a 0.1.0 beta**: build reproducible, 22 migraciones desde cero,
+27 tests de integración/unitarios, 4 E2E, `lint` y `typecheck` limpios, e
 instalación Docker verificada de punta a punta (compose, migración, seed y login).
 Quedan limitaciones documentadas (agregados multi-moneda en float, 3 avisos de la
 cadena del CLI de Prisma, bancos experimentales, imagen de 1.42 GB) y dos

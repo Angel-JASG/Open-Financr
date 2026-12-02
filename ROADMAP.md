@@ -356,11 +356,11 @@ Fase 6 (docs/legal) — puede avanzar en paralelo, pero L5/L10 dependen de Fase 
 npm run lint        → 0 problemas
 npm run typecheck   → 0 errores
 npm run self-check  → ok
-npm test            → 26/26
+npm test            → 27/27
 npm run test:e2e    → 4/4 (incluye login real)
 npm run build       → ok
 npm run audit       → 3 altos (solo cadena del CLI de Prisma)
-prisma migrate deploy (base limpia) → 20 migraciones
+prisma migrate deploy (base limpia) → 22 migraciones
 prisma migrate diff → vacío (sin deriva)
 docker build → imagen construida
 docker run ... migrate deploy → ok

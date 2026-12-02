@@ -61,9 +61,12 @@ Test the restore at least once. Keep backups off the same host.
 ```bash
 git pull
 docker compose build
+docker compose run --rm migrate   # before starting the new version
 docker compose up -d
-docker compose run --rm migrate
 ```
+
+Run the migration **before** starting the new version. Authentication and rate
+limiting use tables created by migrations; starting first gives 500s on login.
 
 Always back up before migrating. Migrations are forward-only; there are no
 automatic down migrations.

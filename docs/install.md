@@ -71,9 +71,12 @@ npm run dev
 ```bash
 git pull
 docker compose build
+docker compose run --rm migrate   # before starting the new version
 docker compose up -d
-docker compose run --rm migrate
 ```
+
+Run the migration **before** starting the new version: authentication depends on
+tables created by migrations (`SecurityCounter`, `TOTPUsage`, `Notification.dedupeKey`).
 
 Back up the database before every update. See `docs/production.md`.
 
