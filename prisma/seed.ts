@@ -1,4 +1,4 @@
-import { PrismaClient } from "../src/generated/prisma/client"
+import { PrismaClient, Prisma } from "../src/generated/prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { hash } from "bcryptjs"
 import "dotenv/config"
@@ -16,6 +16,36 @@ if (process.env.NODE_ENV === "production") {
 
 const adapter = new PrismaPg({ connectionString: url })
 const prisma = new PrismaClient({ adapter })
+
+/**
+ * The seed sets a nice-looking balance per account, but balances are derived
+ * from initialBalance + transactions. Backfill initialBalance so that the
+ * derived value equals the seeded balance. Without this, the first transaction
+ * edit would overwrite every account balance with a different number.
+ */
+async function fixOpeningBalances() {
+  const accounts = await prisma.account.findMany({ select: { id: true, balance: true } })
+  const zero = new Prisma.Decimal(0)
+
+  for (const account of accounts) {
+    const [income, expense, transferOut, transferIn] = await Promise.all([
+      prisma.transaction.aggregate({ where: { accountId: account.id, type: "income" }, _sum: { amount: true } }),
+      prisma.transaction.aggregate({ where: { accountId: account.id, type: "expense" }, _sum: { amount: true } }),
+      prisma.transaction.aggregate({ where: { accountId: account.id, type: "transfer" }, _sum: { amount: true } }),
+      prisma.transaction.aggregate({ where: { transferAccountId: account.id, type: "transfer" }, _sum: { amount: true } }),
+    ])
+
+    const net = new Prisma.Decimal(income._sum.amount ?? zero)
+      .sub(expense._sum.amount ?? zero)
+      .sub(transferOut._sum.amount ?? zero)
+      .add(transferIn._sum.amount ?? zero)
+
+    await prisma.account.update({
+      where: { id: account.id },
+      data: { initialBalance: new Prisma.Decimal(account.balance).sub(net) },
+    })
+  }
+}
 
 async function main() {
   const existing = await prisma.user.findUnique({ where: { email: "admin@openfinancr.com" } })
@@ -60,7 +90,7 @@ async function main() {
   // ═══════════════════════════════════════
   const pBank = await prisma.account.create({ data: { name: "BBVA Débito", type: "bank", balance: 45780.50, organizationId: personalOrg.id } })
   const pCash = await prisma.account.create({ data: { name: "Efectivo", type: "cash", balance: 3200, organizationId: personalOrg.id } })
-  const pCredit = await prisma.account.create({ data: { name: "Santander Crédito", type: "credit", balance: -8500, organizationId: personalOrg.id } })
+  await prisma.account.create({ data: { name: "Santander Crédito", type: "credit", balance: -8500, organizationId: personalOrg.id } })
   const pInvest = await prisma.account.create({ data: { name: "CETES Directo", type: "investment", balance: 25000, organizationId: personalOrg.id } })
 
   const pCats = {
@@ -121,7 +151,7 @@ async function main() {
   // ═══════════════════════════════════════
   const bBank = await prisma.account.create({ data: { name: "BBVA Empresarial", type: "bank", balance: 156780.40, organizationId: businessOrg.id } })
   const bCash = await prisma.account.create({ data: { name: "Caja chica", type: "cash", balance: 5000, organizationId: businessOrg.id } })
-  const bInvest = await prisma.account.create({ data: { name: "Inversiones Negocio", type: "investment", balance: 80000, organizationId: businessOrg.id } })
+  await prisma.account.create({ data: { name: "Inversiones Negocio", type: "investment", balance: 80000, organizationId: businessOrg.id } })
   const bCredit = await prisma.account.create({ data: { name: "Amex Oro Negocios", type: "credit", balance: -12500, organizationId: businessOrg.id } })
 
   const bCats = {
@@ -140,7 +170,7 @@ async function main() {
   const bProject1 = await prisma.project.create({
     data: { name: "E-commerce Cliente A", description: "Plataforma e-commerce con pagos integrados", budget: 120000, organizationId: businessOrg.id },
   })
-  const bProject2 = await prisma.project.create({
+  await prisma.project.create({
     data: { name: "CRM Interno", description: "Desarrollo de CRM para gestión de clientes internos", budget: 80000, organizationId: businessOrg.id },
   })
 
@@ -222,6 +252,8 @@ async function main() {
     { symbol: "BTC", name: "Bitcoin", amount: 0.5, purchasePrice: 38000, organizationId: businessOrg.id },
     { symbol: "USDT", name: "Tether", amount: 5000, purchasePrice: 1, organizationId: businessOrg.id },
   ]})
+
+  await fixOpeningBalances()
 
   console.log("Seed complete!")
   console.log("User: admin@openfinancr.com / admin123")
