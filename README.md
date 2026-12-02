@@ -28,16 +28,16 @@ datos saliendo de tu servidor.
 
 ## Capturas
 
-![Dashboard](docs/screenshots/dashboard-home.png)
+![Dashboard](https://raw.githubusercontent.com/Angel-JASG/Open-Financr/main/docs/screenshots/dashboard-home.png)
 <sub>**Dashboard** · health score, patrimonio y flujo del mes</sub>
 
-![Transacciones](docs/screenshots/transactions.png)
+![Transacciones](https://raw.githubusercontent.com/Angel-JASG/Open-Financr/main/docs/screenshots/transactions.png)
 <sub>**Transacciones** · búsqueda y filtros en servidor</sub>
 
-![Cuentas](docs/screenshots/accounts-list.png)
+![Cuentas](https://raw.githubusercontent.com/Angel-JASG/Open-Financr/main/docs/screenshots/accounts-list.png)
 <sub>**Cuentas** · saldos derivados de las transacciones</sub>
 
-![Research](docs/screenshots/research.png)
+![Research](https://raw.githubusercontent.com/Angel-JASG/Open-Financr/main/docs/screenshots/research.png)
 <sub>**Research de inversiones** · fundamentales, entorno y tesis</sub>
 
 ## Funcionalidades
