@@ -194,6 +194,13 @@ Objetivo: cerrar los 6 bloqueantes y los altos de seguridad. **No se mezcla con 
 - **Playwright** para E2E (3–4 flujos, no una suite exhaustiva).
 - **Alternativa:** quedarse solo con Vitest + integración y dejar E2E para 0.2.0. Se propone Vitest + Playwright acotado.
 
+### T0 · Poner `lint` en verde
+- **Problema:** QUAL-01. `npm run lint` falla en el commit base con 37 errores (32 `no-explicit-any`).
+- **Archivos:** `src/lib/bank/providers/{plaid,belvo}.ts` (tipar respuestas con zod o interfaces), páginas con `any` en `map`, `prisma/seed.ts` (variables sin usar).
+- **Solución:** sustituir `any` por tipos reales; no se usan `eslint-disable` para silenciar. Los warnings de variables sin usar se resuelven renombrando o eliminando.
+- **Verificación:** `npm run lint` con exit 0.
+- **Commit:** `chore(quality): make lint pass`
+
 ### T1 · Infraestructura de tests
 - **Archivos:** `vitest.config.ts`, `playwright.config.ts`, `package.json` (scripts `test`, `test:e2e`), `tests/`.
 - **Solución:** Vitest con entorno node; integración contra un PostgreSQL efímero en Docker (`docker compose` o `testcontainers`); migraciones aplicadas con `prisma migrate deploy` antes de la suite.
@@ -316,5 +323,18 @@ Fase 6 (docs/legal) — puede avanzar en paralelo, pero L5/L10 dependen de Fase 
 | 3 | Yahoo por defecto u opt-in | **pendiente** | — |
 | 4 | Correos personales en metadatos de Git | **pendiente** | — |
 | 5 | Conexión bancaria: experimental o fuera de 0.1.0 | **pendiente** | — |
-| 6 | Stack de tests: Vitest + Playwright acotado | **pendiente** | — |
+| 6 | Stack de tests: Vitest + Playwright acotado | ✅ aprobado | 2026-12-02 |
 | 7 | `tokenVersion` (cambio de esquema) | **pendiente** | — |
+
+---
+
+## Registro de ejecución
+
+| Fecha | Tarea | Commit | Verificación ejecutada |
+|---|---|---|---|
+| 2026-12-02 | Fase 0: auditoría y roadmap | `b5754e6` | `git status` limpio, conteos con `grep`/`find`, licencias del lockfile |
+| 2026-12-02 | LEG-01: purga de transcripciones del historial | reescritura local | `git log --all` sin rutas; backup `pre-rewrite.bundle` |
+| 2026-12-02 | S1: secretos en producción (crypto + proxy) | pendiente | `typecheck` ✅, `self-check` ✅, `build` ✅, 4 casos de crypto ✅ |
+| 2026-12-02 | S2/S3: Compose y `.env.example` seguros | pendiente | `docker compose config` sin `.env` falla ✅ |
+| 2026-12-02 | S5: seed no destructivo | pendiente | `typecheck` ✅; guard revisado con `NODE_ENV=production` |
+| 2026-12-02 | Línea base | — | `lint` ❌ 37 errores; `typecheck` ✅; `self-check` ✅; `build` ✅ |

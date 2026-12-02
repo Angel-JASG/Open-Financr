@@ -28,10 +28,10 @@ Ningún hallazgo de este documento debe leerse como "corregido": describe el est
 ## 1. Estado del repositorio
 
 - **Remoto:** `git.alpyr.net/Alpyr/Open-Financr.git` (infraestructura privada). La documentación y algunas cadenas apuntan a GitHub.
-- **Commits:** 7. Licencia relicenciada de MIT a AGPL-3.0-or-later en `10db689`.
+- **Commits:** 7 originales. Licencia relicenciada de MIT a AGPL-3.0-or-later en `10db689`.
 - **Autores:** dos identidades de autor con correos personales en los metadatos de Git (ver PRIV-02).
 - **Tamaño:** 253 archivos versionados; ~16.275 líneas TS/TSX; 58 rutas API; 24 páginas de dashboard; 60 componentes; 29 modelos Prisma; 18 migraciones.
-- **Archivos no relacionados con el producto:** `Investigacion del tema/` (8 transcripciones, ver LEG-01).
+- **Historial (2026-12-02):** se reescribió el historial **localmente** para eliminar `Investigacion del tema/` (LEG-01). Resultado: 8 commits, 0 rutas de transcripciones en `git log --all`. El remoto sigue sin cambios; el push forzado del historial limpio es una decisión pendiente.
 
 ---
 
@@ -215,6 +215,7 @@ No se auditó accesibilidad en navegador (sin ejecución). El código sí incluy
 
 | ID | Sev | Hallazgo |
 |---|---|---|
+| QUAL-01 | H | `npm run lint` **falla en el commit base**: 37 errores (32 `@typescript-eslint/no-explicit-any`) y 13 warnings. El CI actual no puede pasar |
 | TEST-01 | M | Cobertura insuficiente para una aplicación financiera |
 | TEST-02 | M | Sin tests de aislamiento por organización ni de roles |
 | TEST-03 | B | Sin comprobación de deriva entre `schema.prisma` y migraciones |
@@ -256,12 +257,25 @@ La instalación con Docker **no se ejecutó** en esta auditoría; la Fase 5 la v
 
 ---
 
+## 15. Estado de corrección (2026-12-02)
+
+| Hallazgo | Estado | Verificación |
+|---|---|---|
+| LEG-01 transcripciones | ✅ resuelto en local | `filter-branch` + `gc`: 0 rutas en `git log --all`; backup en `/tmp/opencode` |
+| SEC-01 clave de cifrado | ✅ corregido | `tsx` con `NODE_ENV=production`: falla sin clave y con placeholder; roundtrip OK con clave válida |
+| SEC-02 secretos en Compose | ✅ corregido | `docker compose config` sin `.env` falla con mensaje explícito |
+| SEC-03 demo por defecto | ✅ corregido | `.env.example` y README en `false` |
+| SEC-04 seed destructivo | ✅ corregido | guard por `NODE_ENV` + `SEED_RESET`; nombre personal eliminado |
+| QUAL-01 lint en rojo | ⏳ pendiente | registrado; se corrige en Fase 4 |
+
+Pendiente de aprobación: push forzado del historial limpio (no se hace en este trabajo).
+
 ## Resumen por severidad
 
 | Severidad | Cantidad |
 |---|---|
 | Crítica | 6 (SEC-01..04, LEG-01, PRIV-01) |
-| Alta | 14 |
+| Alta | 15 |
 | Media | 17 |
 | Baja | 8 |
 

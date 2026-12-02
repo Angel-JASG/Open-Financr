@@ -31,7 +31,7 @@ Dashboard moderno con dark mode, multi-organización (personal + empresa), track
 
 ## Quick Start
 
-### Docker (recomendado — un comando)
+### Docker (recomendado)
 
 ```bash
 # 1. Clonar
@@ -40,22 +40,27 @@ cd open-financr
 
 # 2. Configurar
 cp .env.example .env
-# Edita .env con tus valores (o deja los defaults para probar)
+# Edita .env y sustituye TODOS los valores "change-me".
+# Genera secretos con: openssl rand -hex 32
 
 # 3. Iniciar
 docker compose up -d
 
-# 4. Migrar y seedear
+# 4. Migrar y cargar datos demo (solo desarrollo)
 docker compose exec app npx prisma migrate deploy
 docker compose exec app npx tsx prisma/seed.ts
 
 # 5. Abrir
 # http://localhost:3000
-# Login: admin@openfinancr.com / admin123
+# Usuario demo: admin@openfinancr.com / admin123
+# Cámbialo antes de exponer la instancia.
 ```
 
-> Nota: el contenedor `db` expone PostgreSQL en el puerto **5434** del host para no
-> chocar con otras instancias locales. Ajusta `DATABASE_URL` si usas otro puerto.
+> El seed se niega a ejecutarse con `NODE_ENV=production`. Si ya existe, exige
+> `SEED_RESET=true` para borrar los datos demo.
+>
+> PostgreSQL **no** se publica al host por defecto: la app lo alcanza por la red
+> interna de compose. Para depurar, descomenta el puerto en `docker-compose.yml`.
 
 ### Desarrollo local
 
@@ -133,14 +138,22 @@ prisma/
 
 ## Variables de entorno
 
+`AUTH_SECRET` y `BANK_ENCRYPTION_KEY` son **obligatorias en producción**: la app
+rechaza arrancar si faltan, si tienen menos de 32 caracteres o si conservan un
+valor de ejemplo. En desarrollo hay un fallback documentado.
+
 | Variable | Descripción | Default |
 |---|---|---|
-| `DATABASE_URL` | Conexión PostgreSQL | `postgresql://postgres:postgres@localhost:5434/openfinancr` |
-| `AUTH_SECRET` | Secreto para JWT (generar con `openssl rand -base64 32`) | — |
-| `AUTH_TRUST_HOST` | Confiar en el host (necesario si accedes por IP de red) | `true` |
-| `BANK_ENCRYPTION_KEY` | Clave para cifrar secretos (banca + 2FA). Generar con `openssl rand -hex 32` | — |
-| `NEXTAUTH_URL` | URL base de la app | `http://localhost:3000` |
-| `NEXT_PUBLIC_DEMO_MODE` | Habilitar panel demo de banco y datos de prueba | `true` |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Credenciales del contenedor PostgreSQL | `openfinancr` / — / `openfinancr` |
+| `DATABASE_URL` | Conexión PostgreSQL (desarrollo local; compose la sobrescribe) | `postgresql://openfinancr:...@localhost:5434/openfinancr` |
+| `AUTH_SECRET` | Secreto para JWT. **Obligatoria en producción** (`openssl rand -hex 32`) | — |
+| `AUTH_TRUST_HOST` | Confiar en la cabecera Host (necesario tras un proxy) | `true` |
+| `BANK_ENCRYPTION_KEY` | Cifra tokens bancarios y secretos 2FA (AES-256-GCM). **Obligatoria en producción** (`openssl rand -hex 32`) | — |
+| `NEXTAUTH_URL` | URL pública de la app | `http://localhost:3000` |
+| `APP_PORT` | Puerto del host para la app | `3000` |
+| `NEXT_PUBLIC_DEMO_MODE` | Panel de banco simulado y generador de datos demo | `false` |
+| `PLAID_*`, `BELVO_*` | Conexión bancaria opcional (experimental) | — |
+| `FINNHUB_API_KEY` | Proveedor de bolsa opcional; también configurable por organización | — |
 
 ## API de mercado
 
