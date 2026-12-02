@@ -96,6 +96,10 @@ container: `docker compose up -d --force-recreate`.
 **`docker compose config` fails with a required variable** — that is intentional.
 Fill in `.env`.
 
+**Login fails with `UntrustedHost`** — set `AUTH_TRUST_HOST=true` in `.env` and
+recreate the container. NextAuth rejects requests when it does not trust the Host
+header. The value ships in `.env.example`.
+
 **The app starts but every page returns 500** — check
 `docker compose logs app`; usually `DATABASE_URL` points to a database that has
 not been migrated yet.
