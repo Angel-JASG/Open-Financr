@@ -22,6 +22,15 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
 }
 
 export function clientIp(req: Request) {
-  const fwd = req.headers.get("x-forwarded-for")
-  return fwd?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local"
+  // Forwarding headers are client-controlled unless a trusted proxy rewrites
+  // them. Only honor them when the operator opts in (TRUST_PROXY=true).
+  if (process.env.TRUST_PROXY === "true") {
+    const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    if (forwarded) return forwarded
+    const real = req.headers.get("x-real-ip")?.trim()
+    if (real) return real
+  }
+  // Without a trusted proxy every request shares one bucket. This is stricter,
+  // never weaker: an attacker cannot escape the limit by spoofing a header.
+  return "local"
 }
