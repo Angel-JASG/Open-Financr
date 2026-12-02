@@ -26,11 +26,19 @@ empresas.
 Todo corre en tu infraestructura. No hay cuentas en la nube, ni telemetría, ni
 datos saliendo de tu servidor.
 
-| Dashboard | Transacciones |
-|:---:|:---:|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Transacciones](docs/screenshots/transactions.png) |
-| **Cuentas** | **Research de inversiones** |
-| ![Cuentas](docs/screenshots/accounts.png) | ![Research](docs/screenshots/research.png) |
+## Capturas
+
+![Dashboard](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/dashboard.png)
+<sub>**Dashboard** · health score, patrimonio y flujo del mes</sub>
+
+![Transacciones](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/transactions.png)
+<sub>**Transacciones** · búsqueda y filtros en servidor</sub>
+
+![Cuentas](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/accounts.png)
+<sub>**Cuentas** · saldos derivados de las transacciones</sub>
+
+![Research](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/research.png)
+<sub>**Research de inversiones** · fundamentales, entorno y tesis</sub>
 
 ## Funcionalidades
 
@@ -202,12 +210,11 @@ contra un host no local salvo que definas `ALLOW_REMOTE_TEST_DB=true`.
 
 | Repositorio | Rol |
 |---|---|
-| [Alpyr · Open-Financr](https://git.alpyr.net/Alpyr/Open-Financr) | **Original.** Desarrollo y fuente de verdad. |
-| Kitzuna | **Público canónico.** |
+| [Kitzuna · Alpyr/Open-Financr](https://git.alpyr.net/Alpyr/Open-Financr) | **Original y público canónico.** |
 | GitHub | **Mirror** del repositorio de Kitzuna. |
 
-> El repositorio original es el de Alpyr. La publicación pública canónica vive en
-> Kitzuna, y GitHub es únicamente un espejo de Kitzuna.
+> Solo hay un repositorio: `Alpyr/Open-Financr` en **Kitzuna** (`git.alpyr.net`).
+> GitHub es únicamente un espejo; no es un repositorio independiente.
 
 ## Seguridad
 
