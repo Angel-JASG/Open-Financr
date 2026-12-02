@@ -25,9 +25,9 @@ await page.waitForURL(/\/dashboard/, { timeout: 20_000 })
 await page.waitForTimeout(2000)
 
 const shots = [
-  ["dashboard", "/dashboard"],
+  ["dashboard-home", "/dashboard"],
   ["transactions", "/dashboard/transactions"],
-  ["accounts", "/dashboard/accounts"],
+  ["accounts-list", "/dashboard/accounts"],
   ["research", "/dashboard/research"],
 ]
 

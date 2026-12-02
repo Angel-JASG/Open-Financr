@@ -4,9 +4,9 @@ Real captures of the app with the demo seed applied (dark theme, 1440×900).
 
 | File | Page |
 |---|---|
-| `dashboard.png` | Main dashboard |
+| `dashboard-home.png` | Main dashboard |
 | `transactions.png` | Transactions |
-| `accounts.png` | Accounts |
+| `accounts-list.png` | Accounts |
 | `research.png` | Investment research lab |
 
 Regenerate them with the app running and the demo seed applied:

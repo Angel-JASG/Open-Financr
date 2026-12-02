@@ -28,13 +28,13 @@ datos saliendo de tu servidor.
 
 ## Capturas
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/dashboard-home.png)
 <sub>**Dashboard** · health score, patrimonio y flujo del mes</sub>
 
 ![Transacciones](docs/screenshots/transactions.png)
 <sub>**Transacciones** · búsqueda y filtros en servidor</sub>
 
-![Cuentas](docs/screenshots/accounts.png)
+![Cuentas](docs/screenshots/accounts-list.png)
 <sub>**Cuentas** · saldos derivados de las transacciones</sub>
 
 ![Research](docs/screenshots/research.png)
