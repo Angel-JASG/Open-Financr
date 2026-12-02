@@ -20,9 +20,13 @@ export async function recomputeAccountBalance(accountId: string, client: Client 
     client.transaction.aggregate({ where: { transferAccountId: accountId, type: "transfer" }, _sum: { amount: true } }),
   ])
 
-  const n = (v: unknown) => Number(v || 0)
-  const balance =
-    n(account.initialBalance) + n(income._sum.amount) - n(expense._sum.amount) - n(transferOut._sum.amount) + n(transferIn._sum.amount)
+  // Decimal arithmetic: money never goes through IEEE-754 floats.
+  const zero = new Prisma.Decimal(0)
+  const balance = new Prisma.Decimal(account.initialBalance)
+    .add(income._sum.amount ?? zero)
+    .sub(expense._sum.amount ?? zero)
+    .sub(transferOut._sum.amount ?? zero)
+    .add(transferIn._sum.amount ?? zero)
 
   await client.account.update({ where: { id: accountId }, data: { balance } })
 }
