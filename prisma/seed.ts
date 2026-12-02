@@ -111,7 +111,12 @@ async function main() {
   })
 
   // Generate 6 months of realistic personal transactions
-  const months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]
+  // Last six months relative to today, so the dashboard shows current activity.
+  const today = new Date()
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth() - 5 + i, 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+  })
   const personalTx = []
   for (const m of months) {
     const day15 = new Date(`${m}-15`)
@@ -220,7 +225,6 @@ async function main() {
   ]})
 
   // Events with recurring plans
-  const today = new Date()
   const y = today.getFullYear()
   const m = today.getMonth() + 1
   await prisma.event.createMany({ data: [
