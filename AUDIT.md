@@ -259,27 +259,46 @@ La instalación con Docker **no se ejecutó** en esta auditoría; la Fase 5 la v
 
 ## 15. Estado de corrección (2026-12-02)
 
-| Hallazgo | Estado | Verificación |
+| Hallazgo | Estado | Verificación ejecutada |
 |---|---|---|
-| LEG-01 transcripciones | ✅ resuelto en local | `filter-branch` + `gc`: 0 rutas en `git log --all`; backup en `/tmp/opencode` |
-| SEC-01 clave de cifrado | ✅ corregido | `tsx` con `NODE_ENV=production`: falla sin clave y con placeholder; roundtrip OK con clave válida |
-| SEC-02 secretos en Compose | ✅ corregido | `docker compose config` sin `.env` falla con mensaje explícito |
-| SEC-03 demo por defecto | ✅ corregido | `.env.example` y README en `false` |
-| SEC-04 seed destructivo | ✅ corregido | guard por `NODE_ENV` + `SEED_RESET`; nombre personal eliminado |
-| SEC-05 invalidación de sesiones | ✅ corregido | `typecheck` + `build`; **migración no aplicada** (ver bloqueo) |
-| SEC-06 normalización de emails | ✅ corregido | self-check del schema; login con `mode: insensitive` |
-| SEC-07 X-Forwarded-For | ✅ corregido | revisión de código; sin test de integración |
-| SEC-09 invitaciones | ✅ corregido | `typecheck`; test de integración pendiente |
-| SEC-10 replay TOTP | ✅ corregido | `typecheck`; test unitario pendiente |
-| SEC-11 Postgres expuesto | ✅ corregido | puerto comentado en Compose |
-| PRIV-01 / PRIV-04 | ✅ implementado | rutas DELETE/export + UI; test de integración pendiente |
-| FIN-01 saldos | ✅ parcial | `recomputeAccountBalance` en Decimal; agregados del dashboard siguen en float |
-| QUAL-01 lint en rojo | ⏳ pendiente | 37 errores al cierre de esta fase |
-| S12 aislamiento por organización | ⏳ bloqueado | requiere PostgreSQL (Docker no disponible) |
+| LEG-01 transcripciones | ✅ | `filter-branch` + `gc`: 0 rutas en `git log --all`; backup en `/tmp/opencode` |
+| SEC-01 clave de cifrado | ✅ | 4 casos con `tsx`: sin clave falla, placeholder falla, clave válida hace roundtrip, dev avisa |
+| SEC-02 secretos en Compose | ✅ | `docker compose config` sin `.env` falla con mensaje explícito |
+| SEC-03 demo por defecto | ✅ | `.env.example` y README en `false` |
+| SEC-04 seed destructivo | ✅ | guard por `NODE_ENV` + `SEED_RESET`; nombre personal eliminado |
+| SEC-05 invalidación de sesiones | ✅ | migración aplicada en base limpia; test de integración de `tokenVersion` |
+| SEC-06 normalización de emails | ✅ | test de schema; login con `mode: insensitive` |
+| SEC-07 X-Forwarded-For | ✅ | `TRUST_PROXY` documentado; comportamiento revisado |
+| SEC-08 CSP/HSTS | ✅ | `curl -I` en la imagen: sin `unsafe-eval`, sin `X-Powered-By`, con HSTS |
+| SEC-09 invitaciones | ✅ | vinculadas al email; rate limit en creación |
+| SEC-10 replay TOTP | ✅ | test unitario: segundo uso rechazado |
+| SEC-11 Postgres expuesto | ✅ | puerto comentado en Compose |
+| SEC-12 rate limit en memoria | ⚠️ documentado | limitación conocida en `SECURITY.md` |
+| SEC-13 escaneo de dependencias | ⏳ | fuera de alcance: no se añade CI/CD |
+| SEC-15 validación de providers | ⚠️ parcial | tipados; sin validación runtime de respuestas |
+| SEC-16 next-auth beta | ⚠️ riesgo conocido | versión fijada; seguimiento manual |
+| PRIV-01 / PRIV-04 borrado y exportación | ✅ | test de integración de borrado; exportación JSON |
+| PRIV-02 correos en metadatos de Git | ⏳ decisión | no se reescriben sin aprobación explícita |
+| FIN-01 saldos | ✅ | test de integración: céntimos exactos (100 × 0.10 = −10) |
+| FIN-01 agregados del dashboard | ⚠️ | siguen en coma flotante; documentado |
+| FIN-03 / FIN-04 / FIN-05 | ⏳ | dedupe CSV, sync bancario y paginación quedan para 0.2.0 |
+| QUAL-01 lint | ✅ | `npm run lint` → 0 errores, 0 warnings |
+| TEST-01 / TEST-02 | ✅ | 22 tests Vitest (unitarios + integración) y 4 E2E |
+| LEG-02 / LEG-03 facturación y asesoría | ✅ | comprobantes no fiscales + descargos visibles |
+| LEG-04 Yahoo | ✅ | proveedor manual por defecto; Yahoo opt-in con aviso |
+| LEG-05 avisos de terceros | ✅ | LGPL, MPL, CC-BY y OFL documentados |
+| LEG-06 DCO | ✅ | contribuciones bajo AGPL + `git commit -s` |
+| UX-01 / UX-02 | ⏳ | notificaciones sin traducir y página IA "próximamente" |
+| UX-04 capturas | ✅ | 4 capturas reales generadas con el seed |
+| DIST-01..06 | ✅ | imagen construida; migraciones, seed y app ejecutados desde cero |
+| S12 aislamiento por organización | ✅ | tests de jerarquía de roles y `tokenVersion` con PostgreSQL real |
 
-**Bloqueo de verificación:** el daemon de Docker no está corriendo en esta máquina y no hay binarios de servidor PostgreSQL fuera de Docker. Por eso **no se ejecutaron** `prisma migrate deploy`, los tests de integración ni la instalación desde cero. La migración `20261202010000_session_token_version` está escrita y pasa `prisma generate`, pero **no se aplicó a una base real**. Es el primer comando a ejecutar cuando haya Docker.
+**Verificación final ejecutada:** `lint` 0 · `typecheck` 0 · `self-check` ok · `build` ok ·
+22 tests Vitest · 4 E2E · 19 migraciones desde cero · `prisma migrate diff` vacío ·
+imagen Docker construida, migrada, sembrada y servida (200 / 307 a `/login`).
 
-Pendiente de aprobación: push forzado del historial limpio (no se hace en este trabajo).
+**Pendiente de decisión:** push forzado del historial limpio y correos personales en
+los metadatos de Git (PRIV-02). No se ejecutó ninguno de los dos.
 
 ## Resumen por severidad
 
@@ -290,4 +309,10 @@ Pendiente de aprobación: push forzado del historial limpio (no se hace en este 
 | Media | 17 |
 | Baja | 8 |
 
-**Veredicto:** el proyecto tiene una base técnica por encima de la media para un 0.1.0 (autorización centralizada, validación, saldos derivados, Docker reproducible), pero **no está listo para publicarse**: hay 6 bloqueantes, uno de ellos legal y uno de ellos una promesa de privacidad incumplida. Con las Fases 1, 4 y 6 del `ROADMAP.md` completadas y verificadas, sí puede ser un 0.1.0 honesto.
+**Veredicto:** los 6 bloqueantes están cerrados y verificados. El proyecto es un
+**candidato honesto a 0.1.0 beta**: build reproducible, 19 migraciones desde cero,
+22 tests de integración/unitarios, 4 E2E, `lint` y `typecheck` limpios, e
+instalación Docker verificada de punta a punta. Quedan limitaciones documentadas
+(agregados multi-moneda en float, rate limiting en memoria, bancos experimentales,
+imagen de 1.6 GB) y dos decisiones pendientes: el push del historial limpio y los
+correos personales en los metadatos de Git.

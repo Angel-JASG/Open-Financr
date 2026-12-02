@@ -332,18 +332,46 @@ Fase 6 (docs/legal) — puede avanzar en paralelo, pero L5/L10 dependen de Fase 
 
 | Fecha | Tarea | Commit | Verificación ejecutada |
 |---|---|---|---|
-| 2026-12-02 | Fase 0: auditoría y roadmap | `b5754e6` | `git status` limpio, conteos con `grep`/`find`, licencias del lockfile |
-| 2026-12-02 | LEG-01: purga de transcripciones del historial | reescritura local | `git log --all` sin rutas; backup `pre-rewrite.bundle` |
-| 2026-12-02 | S1: secretos en producción | `ccd9253` | `typecheck` ✅, `self-check` ✅, `build` ✅, 4 casos de crypto ✅ |
-| 2026-12-02 | S2/S3: Compose y `.env.example` | `b805d76` | `docker compose config` sin `.env` falla ✅ |
-| 2026-12-02 | S5: seed no destructivo | `e98d3ee` | `typecheck` ✅; guard revisado con `NODE_ENV=production` |
-| 2026-12-02 | S6/S7: sesiones y emails | `cf72b00` | `typecheck` ✅, `self-check` ✅, `build` ✅ |
-| 2026-12-02 | S8: X-Forwarded-For | `951526b` | `typecheck` ✅ |
-| 2026-12-02 | S9: invitaciones | `b626c1a` | `typecheck` ✅ |
-| 2026-12-02 | S11: borrado y exportación | `9f65c09` | `typecheck` ✅, `build` ✅; integración pendiente |
-| 2026-12-02 | S10: CSP/HSTS | `c90f8fe` | `build` ✅; validación en navegador pendiente |
-| 2026-12-02 | SEC-10: replay TOTP | `03e30bf` | `typecheck` ✅, `build` ✅ |
-| 2026-12-02 | FIN-01: saldos en Decimal | `9ad3d1f` | `typecheck` ✅, `build` ✅; test de invariantes pendiente |
-| 2026-12-02 | Línea base | — | `lint` ❌ 37 errores; `typecheck` ✅; `self-check` ✅; `build` ✅ |
+| 2026-12-02 | Fase 0: auditoría y roadmap | `b5754e6` | `git status` limpio, conteos, licencias del lockfile |
+| 2026-12-02 | LEG-01: purga de transcripciones | reescritura local | `git log --all` sin rutas; backup `pre-rewrite.bundle` |
+| 2026-12-02 | S1: secretos en producción | `ccd9253` | 4 casos de crypto + build |
+| 2026-12-02 | S2/S3: Compose seguro | `b805d76` | `docker compose config` sin `.env` falla |
+| 2026-12-02 | S5: seed no destructivo | `e98d3ee` | guard con `NODE_ENV=production` |
+| 2026-12-02 | S6/S7: sesiones y emails | `cf72b00` | integración de `tokenVersion` |
+| 2026-12-02 | S8/S9: proxy e invitaciones | `951526b`, `b626c1a` | revisión + rate limit |
+| 2026-12-02 | S10/S11: CSP, borrado y exportación | `c90f8fe`, `9f65c09` | `curl -I` + tests de borrado |
+| 2026-12-02 | SEC-10 / FIN-01 | `03e30bf`, `9ad3d1f` | test de replay + céntimos exactos |
+| 2026-12-02 | QUAL-01: lint en verde | `3bc5b3e` | `lint` 0 errores, 0 warnings |
+| 2026-12-02 | Saldos del seed | `fc513bc` | 0 cuentas inconsistentes |
+| 2026-12-02 | Tests Vitest + Playwright | `fed33b7`, `1d872f5` | 22 + 4 tests en verde |
+| 2026-12-02 | Docker: migraciones y seed | `ac3a9ef` | 19 migraciones, seed y app desde la imagen |
+| 2026-12-02 | Licencias, metadatos y avisos | `1319d27`, `8340e0f` | `npm ls`, revisión legal |
+| 2026-12-02 | Documentación y capturas | `68b9f2e` | 4 capturas reales + guías |
 
-**Bloqueo:** sin daemon de Docker ni servidor PostgreSQL local no se pueden ejecutar `prisma migrate deploy`, los tests de integración ni la instalación desde cero. Todo lo marcado como "integración pendiente" queda a la espera de que el operador arranque Docker.
+## Resultado 0.1.0
+
+**Verificado de punta a punta:**
+
+```
+npm run lint        → 0 problemas
+npm run typecheck   → 0 errores
+npm run self-check  → ok
+npm test            → 22/22
+npm run test:e2e    → 4/4 (incluye login real)
+npm run build       → ok
+prisma migrate deploy (base limpia) → 19 migraciones
+prisma migrate diff → vacío (sin deriva)
+docker build → imagen construida
+docker run ... migrate deploy → ok
+docker run ... tsx prisma/seed.ts → ok
+GET / → 200 · GET /dashboard → 307 /login · CSP sin unsafe-eval
+```
+
+**Diferido a 0.2.0 (documentado en `AUDIT.md`):** agregados multi-moneda exactos,
+dedupe de CSV, sincronización bancaria por lotes, paginación de transacciones,
+notificaciones traducidas, retirar la página "Asistente IA", rate limiting
+compartido para multi-instancia, validación runtime de providers, escaneo de
+dependencias y reducción del tamaño de la imagen.
+
+**Decisiones que requieren al operador:** push forzado del historial limpio y
+correos personales en los metadatos de Git.
