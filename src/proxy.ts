@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server"
 import { getToken } from "next-auth/jwt"
+import { assertProductionSecrets } from "@/lib/env"
 
 export async function proxy(request: Request) {
+  // Fail closed and loudly when a production deployment is missing its secrets,
+  // instead of silently encrypting data with a public fallback key.
+  try {
+    assertProductionSecrets()
+  } catch (e) {
+    console.error("[env] invalid production configuration:", e instanceof Error ? e.message : e)
+    return NextResponse.json({ error: "Server misconfigured" }, { status: 500 })
+  }
+
   const token = await getToken({ req: request, secret: process.env.AUTH_SECRET })
   const url = new URL(request.url)
   const isAuthPage = url.pathname.startsWith("/login") || url.pathname.startsWith("/register") || url.pathname.startsWith("/recovery")

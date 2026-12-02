@@ -1,15 +1,38 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "crypto"
+import { assertSecret, isPlaceholderSecret } from "./env"
 
 const ALG = "aes-256-gcm"
 const KEY_LEN = 32
 const IV_LEN = 16
 const AUTH_TAG_LEN = 16
 
+// Development-only fallback. Production refuses to start without a real key.
+const DEV_FALLBACK = "openfinancr-dev-key-change-in-production"
+
+let warnedWeakKey = false
+
+function warnWeakKey(reason: string) {
+  if (warnedWeakKey) return
+  warnedWeakKey = true
+  console.warn(
+    `[crypto] ${reason} Encrypted secrets (bank tokens, TOTP) use a weak key. ` +
+      "Set BANK_ENCRYPTION_KEY before storing real data.",
+  )
+}
+
 function getKey(): Buffer {
-  const secret = process.env.BANK_ENCRYPTION_KEY
+  if (process.env.NODE_ENV === "production") {
+    assertSecret("BANK_ENCRYPTION_KEY")
+  }
+
+  const secret = process.env.BANK_ENCRYPTION_KEY?.trim()
+
   if (!secret) {
-    // ponytail: fallback for development only. In production, BANK_ENCRYPTION_KEY must be set.
-    return scryptSync("openfinancr-dev-key-change-in-production", "salt", KEY_LEN)
+    warnWeakKey("BANK_ENCRYPTION_KEY is not set.")
+    return scryptSync(DEV_FALLBACK, "salt", KEY_LEN)
+  }
+  if (isPlaceholderSecret(secret)) {
+    warnWeakKey("BANK_ENCRYPTION_KEY still has a placeholder value.")
   }
   return scryptSync(secret, "salt", KEY_LEN)
 }
