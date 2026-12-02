@@ -11,6 +11,7 @@ export async function authorize(requiredRole?: Role): Promise<
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id } })
   if (!user) throw new Error("Unauthorized")
+  if (user.tokenVersion !== session.user.tokenVersion) throw new Error("Unauthorized")
 
   const membership = await prisma.membership.findUnique({
     where: { userId_organizationId: { userId: user.id, organizationId: user.activeOrgId } },

@@ -13,8 +13,8 @@ export async function POST(req: Request) {
   try {
     const { email, code, newPassword } = await parseBody(req, recoverySchema)
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
       include: { recoveryCode: true },
     })
     if (!user || !user.recoveryCode) {
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     const hashed = await hash(newPassword, 12)
     // Single-use: rotate the code as part of the same operation.
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { password: hashed } }),
+      prisma.user.update({ where: { id: user.id }, data: { password: hashed, tokenVersion: { increment: 1 } } }),
       prisma.recoveryCode.delete({ where: { userId: user.id } }),
     ])
 

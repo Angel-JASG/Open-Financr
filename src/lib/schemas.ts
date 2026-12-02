@@ -263,6 +263,10 @@ export const profileSchema = z.object({
   image: z.string().max(2000).nullish(),
 })
 
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1).max(200),
+})
+
 export const bankConnectionSchema = z.object({
   provider: z.string().min(1).max(30),
   institutionId: z.string().min(1).max(200),
@@ -279,13 +283,13 @@ export const bankSyncSchema = z.object({
 
 export const registerSchema = z.object({
   name: z.string().min(1).max(120).optional(),
-  email: z.string().email().max(160),
+  email: z.string().email().max(160).transform((v) => v.trim().toLowerCase()),
   password: z.string().min(8).max(200),
   profileType: z.enum(["personal", "business"]).optional(),
 })
 
 export const recoverySchema = z.object({
-  email: z.string().email().max(160),
+  email: z.string().email().max(160).transform((v) => v.trim().toLowerCase()),
   code: z.string().min(1).max(64),
   newPassword: z.string().min(8).max(200),
 })

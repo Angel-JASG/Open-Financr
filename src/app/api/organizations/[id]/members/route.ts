@@ -31,6 +31,10 @@ export const DELETE = withOrg(async ({ orgId }, req) => {
   if (!member) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (member.role === "owner") return NextResponse.json({ error: "No puedes remover al owner" }, { status: 400 })
 
-  await prisma.membership.delete({ where: { id: memberId } })
+  await prisma.$transaction([
+    prisma.membership.delete({ where: { id: memberId } }),
+    // Invalidate the removed member's existing sessions.
+    prisma.user.update({ where: { id: member.userId }, data: { tokenVersion: { increment: 1 } } }),
+  ])
   return NextResponse.json({ success: true })
 }, "owner")

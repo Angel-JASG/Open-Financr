@@ -60,12 +60,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Código incorrecto" }, { status: 400 })
     }
     if (action === "confirm") {
-      await prisma.user.update({ where: { id: user.id }, data: { twoFactorEnabled: true } })
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { twoFactorEnabled: true, tokenVersion: { increment: 1 } },
+      })
       return NextResponse.json({ enabled: true })
     }
     await prisma.user.update({
       where: { id: user.id },
-      data: { twoFactorSecret: null, twoFactorEnabled: false },
+      data: { twoFactorSecret: null, twoFactorEnabled: false, tokenVersion: { increment: 1 } },
     })
     return NextResponse.json({ enabled: false })
   }

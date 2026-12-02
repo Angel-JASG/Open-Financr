@@ -15,6 +15,9 @@ model User {
   image          String?
   twoFactorSecret String?  // encrypted base32 TOTP secret
   twoFactorEnabled Boolean @default(false)
+  // Incremented on password change, 2FA changes and membership removal.
+  // Sessions carrying an older value are rejected.
+  tokenVersion   Int          @default(0)
   activeOrgId    String
   activeOrg      Organization @relation("ActiveOrg", fields: [activeOrgId], references: [id])
   memberships    Membership[]

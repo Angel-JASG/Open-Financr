@@ -25,11 +25,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null
-        const email = (credentials.email as string).toLowerCase()
+        const email = (credentials.email as string).trim().toLowerCase()
         // ponytail: throttle credential/2FA attempts per account; in-memory only.
         if (!rateLimit(`login:${email}`, 10, 15 * 60 * 1000).ok) return null
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
+        const user = await prisma.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
         })
         if (!user) return null
         const valid = await compare(credentials.password as string, user.password)
@@ -40,7 +40,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const secret = user.twoFactorSecret ? decrypt(user.twoFactorSecret) : null
           if (!secret || !verifyTOTP(secret, code)) throw new TwoFactorInvalid()
         }
-        return { id: user.id, email: user.email, name: user.name, image: user.image }
+        return { id: user.id, email: user.email, name: user.name, image: user.image, tokenVersion: user.tokenVersion }
       },
     }),
   ],
@@ -48,12 +48,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id
+        token.version = user.tokenVersion ?? 0
+        return token
+      }
+      // Reject tokens whose version predates a password, 2FA or membership change.
+      // Returning null invalidates the session.
+      if (token.id) {
+        const current = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { tokenVersion: true },
+        })
+        if (!current || current.tokenVersion !== (token.version ?? 0)) return null
       }
       return token
     },
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string
+        session.user.tokenVersion = token.version ?? 0
       }
       return session
     },
