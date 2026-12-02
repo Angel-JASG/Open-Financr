@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { encrypt, decrypt } from "@/lib/crypto"
 import { generateSecret, verifyTOTP, otpauthUrl } from "@/lib/totp"
+import { isTOTPReplay } from "@/lib/totp-guard"
 import { parseBody } from "@/lib/api"
 import { twoFactorSchema } from "@/lib/schemas"
 import { rateLimit } from "@/lib/rate-limit"
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Código requerido" }, { status: 400 })
     }
     const secret = decrypt(user.twoFactorSecret)
-    if (!verifyTOTP(secret, code)) {
+    if (!verifyTOTP(secret, code) || isTOTPReplay(user.id, code)) {
       return NextResponse.json({ error: "Código incorrecto" }, { status: 400 })
     }
     if (action === "confirm") {

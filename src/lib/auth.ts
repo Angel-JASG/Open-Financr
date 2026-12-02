@@ -4,6 +4,7 @@ import { compare } from "bcryptjs"
 import { prisma } from "./prisma"
 import { decrypt } from "./crypto"
 import { verifyTOTP } from "./totp"
+import { isTOTPReplay } from "./totp-guard"
 import { rateLimit } from "./rate-limit"
 
 class TwoFactorRequired extends CredentialsSignin {
@@ -38,7 +39,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const code = credentials.twoFactorCode as string | undefined
           if (!code) throw new TwoFactorRequired()
           const secret = user.twoFactorSecret ? decrypt(user.twoFactorSecret) : null
-          if (!secret || !verifyTOTP(secret, code)) throw new TwoFactorInvalid()
+          if (!secret || !verifyTOTP(secret, code) || isTOTPReplay(user.id, code)) throw new TwoFactorInvalid()
         }
         return { id: user.id, email: user.email, name: user.name, image: user.image, tokenVersion: user.tokenVersion }
       },
