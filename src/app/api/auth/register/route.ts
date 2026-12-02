@@ -7,12 +7,21 @@ import { registerSchema } from "@/lib/schemas"
 import { rateLimit, clientIp } from "@/lib/rate-limit"
 
 export async function POST(req: Request) {
-  const limit = await rateLimit(`register:${clientIp(req)}`, 5, 60 * 60 * 1000)
-  if (!limit.ok) {
-    return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } })
+  // Coarse per-IP cap, plus a strict per-email cap below. Without a trusted
+  // proxy every request shares the "local" bucket, so the strict limit must be
+  // per identity to avoid locking every user out.
+  const ipLimit = await rateLimit(`register:ip:${clientIp(req)}`, 120, 60 * 60 * 1000)
+  if (!ipLimit.ok) {
+    return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(ipLimit.retryAfter) } })
   }
   try {
     const { name, email, password, profileType } = await parseBody(req, registerSchema)
+
+    const emailLimit = await rateLimit(`register:${email}`, 5, 60 * 60 * 1000)
+    if (!emailLimit.ok) {
+      return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(emailLimit.retryAfter) } })
+    }
+
     const existing = await prisma.user.findUnique({ where: { email } })
     if (existing) return NextResponse.json({ error: "Email ya registrado" }, { status: 400 })
 

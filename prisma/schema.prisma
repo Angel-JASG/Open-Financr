@@ -95,6 +95,7 @@ model Account {
   currency       String        @default("MXN")
   debtType       String?       // productive | consumption (only for credit accounts)
   isActive       Boolean       @default(true)
+  externalId     String?       // provider account id (bank sync)
   organizationId String
   organization   Organization  @relation(fields: [organizationId], references: [id])
   transactions   Transaction[]
@@ -103,6 +104,7 @@ model Account {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
+  @@unique([organizationId, externalId])
   @@index([organizationId])
 }
 
@@ -156,6 +158,7 @@ model Transaction {
   organizationId    String
   organization      Organization  @relation(fields: [organizationId], references: [id])
   tags              String[]      @default([])
+  externalId        String?       // provider transaction id (bank sync)
   isRecurring       Boolean       @default(false)
   recurringFrequency String?
   createdAt         DateTime      @default(now())
@@ -163,6 +166,7 @@ model Transaction {
 
   @@index([organizationId, date])
   @@index([transferAccountId])
+  @@unique([organizationId, accountId, externalId])
 }
 
 model Project {
@@ -521,6 +525,7 @@ model Notification {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id])
+  dedupeKey String?  // stable key (e.g. overdue_event:<id>) for upserts
   title     String
   message   String
   type      String   @default("info") // info | warning | success
@@ -528,6 +533,7 @@ model Notification {
   link      String?
   createdAt DateTime @default(now())
 
+  @@unique([userId, dedupeKey])
   @@index([userId, read])
 }
 

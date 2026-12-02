@@ -7,8 +7,8 @@ COPY package.json package-lock.json ./
 # not required; generate, migrate and tsx work without it.
 RUN npm ci --ignore-scripts
 
-# Production-only dependency tree for the runtime image. Prisma is a runtime
-# dependency (the CLI runs migrations inside the container), so it stays here.
+# Production-only dependency tree for the runtime image. Migrations and seeding
+# run from the tooling stage below (`docker compose run --rm migrate|seed`).
 FROM base AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -42,9 +42,8 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/src/generated ./src/generated
-# Production-only dependencies. The Prisma CLI is included because `prisma` is a
-# runtime dependency; tsx (seed) lives in the builder-based `seed` compose
-# service instead of bloating the runtime image.
+# Production-only dependencies. Migrations and seeding use the `tools` stage
+# (`docker compose run --rm migrate|seed`), so the runtime image stays lean.
 COPY --from=prod-deps /app/node_modules ./node_modules
 
 USER nextjs

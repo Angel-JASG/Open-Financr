@@ -10,8 +10,8 @@ export async function generateNotifications(userId: string, orgId: string) {
     where: { organizationId: orgId, status: "pending", date: { lt: now } },
   })
   for (const event of overdueEvents) {
-    const amount = event.amount ? Number(event.amount).toFixed(2) : t("notif.overdue.noAmount")
-    await ensureNotification(userId, {
+    const amount = event.amount != null ? Number(event.amount).toFixed(2) : t("notif.overdue.noAmount")
+    await ensureNotification(userId, `overdue_event:${event.id}`, {
       title: t("notif.overdue.title"),
       message: t("notif.overdue.message", { title: event.title, amount }),
       link: "/dashboard/calendar",
@@ -26,7 +26,7 @@ export async function generateNotifications(userId: string, orgId: string) {
   for (const goal of goals) {
     const progress = Number(goal.targetAmount) > 0 ? (Number(goal.currentAmount) / Number(goal.targetAmount)) * 100 : 0
     if (progress < 100) {
-      await ensureNotification(userId, {
+      await ensureNotification(userId, `goal_deadline:${goal.id}`, {
         title: t("notif.goal.title"),
         message: t("notif.goal.message", { name: goal.name, progress: progress.toFixed(0) }),
         link: "/dashboard/goals",
@@ -35,44 +35,40 @@ export async function generateNotifications(userId: string, orgId: string) {
     }
   }
 
-  // 3. Low emergency fund (check monthly)
-  const lastMonth = new Date(now.getTime() - 30 * 86400000)
-  const existingEmergency = await prisma.notification.findFirst({
-    where: { userId, link: "/dashboard/accounts", createdAt: { gt: lastMonth } },
-  })
-  if (!existingEmergency) {
-    const org = await prisma.organization.findUnique({ where: { id: orgId } })
-    if (org) {
-      const accounts = await prisma.account.findMany({ where: { organizationId: orgId, type: { in: ["bank", "cash"] } } })
-      const liquid = accounts.reduce((s, a) => s + Number(a.balance), 0)
-      const txs = await prisma.transaction.findMany({
-        where: { organizationId: orgId, type: "expense", date: { gte: new Date(now.getFullYear(), now.getMonth() - 3, 1) } },
+  // 3. Low emergency fund (one notification per month)
+  const org = await prisma.organization.findUnique({ where: { id: orgId } })
+  if (org) {
+    const accounts = await prisma.account.findMany({ where: { organizationId: orgId, type: { in: ["bank", "cash"] } } })
+    const liquid = accounts.reduce((s, a) => s + Number(a.balance), 0)
+    const txs = await prisma.transaction.findMany({
+      where: { organizationId: orgId, type: "expense", date: { gte: new Date(now.getFullYear(), now.getMonth() - 3, 1) } },
+    })
+    const monthlyExp = txs.reduce((s, tx) => s + Number(tx.amount), 0) / 3
+    const months = monthlyExp > 0 ? liquid / monthlyExp : 999
+
+    if (months < org.emergencyFundMonths) {
+      await ensureNotification(userId, `emergency:${now.getFullYear()}-${now.getMonth()}`, {
+        title: t("notif.emergency.title"),
+        message: t("notif.emergency.message", { months: months.toFixed(1), target: org.emergencyFundMonths }),
+        link: "/dashboard/accounts",
+        type: "warning",
       })
-      const monthlyExp = txs.reduce((s, t) => s + Number(t.amount), 0) / 3
-      const months = monthlyExp > 0 ? liquid / monthlyExp : 999
-      if (months < org.emergencyFundMonths) {
-        await prisma.notification.create({
-          data: {
-            userId,
-            title: t("notif.emergency.title"),
-            message: t("notif.emergency.message", { months: months.toFixed(1), target: org.emergencyFundMonths }),
-            link: "/dashboard/accounts",
-            type: "warning",
-          },
-        })
-      }
     }
   }
 }
 
+/**
+ * Upsert by a stable key so changing the UI language updates the text instead
+ * of creating a duplicate notification.
+ */
 async function ensureNotification(
   userId: string,
+  dedupeKey: string,
   data: { title: string; message: string; link: string; type: string },
 ) {
-  const existing = await prisma.notification.findFirst({
-    where: { userId, title: data.title, message: data.message, read: false },
+  await prisma.notification.upsert({
+    where: { userId_dedupeKey: { userId, dedupeKey } },
+    update: { title: data.title, message: data.message, link: data.link, type: data.type },
+    create: { userId, dedupeKey, ...data },
   })
-  if (!existing) {
-    await prisma.notification.create({ data: { userId, ...data } })
-  }
 }

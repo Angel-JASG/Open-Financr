@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/finance/primitives"
 import { ConfirmDelete } from "@/components/finance/confirm-delete"
 import { ReceiptText } from "lucide-react"
 import { useT } from "@/components/i18n-provider"
+import { toast } from "sonner"
 
 type Transaction = {
   id: string
@@ -36,10 +37,12 @@ export function TransactionTable({
   transactions: initial,
   currency,
   nextCursor,
+  total: initialTotal,
 }: {
   transactions: Transaction[]
   currency: string
   nextCursor: string | null
+  total: number
 }) {
   const t = useT()
   const [transactions, setTransactions] = useState(initial)
@@ -48,45 +51,75 @@ export function TransactionTable({
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
   const [sort, setSort] = useState<"date" | "amount">("date")
+  const [total, setTotal] = useState(initialTotal)
+  const firstRender = useRef(true)
+
+  const buildParams = useCallback(
+    (cursor?: string) => {
+      const params = new URLSearchParams({ limit: "100" })
+      if (search.trim()) params.set("q", search.trim())
+      if (typeFilter !== "all") params.set("type", typeFilter)
+      if (cursor) params.set("cursor", cursor)
+      return params
+    },
+    [search, typeFilter],
+  )
+
+  const mapItems = useCallback(
+    (items: ApiTransaction[]): Transaction[] =>
+      items.map((tx) => ({
+        ...tx,
+        amount: Number(tx.amount),
+        date: new Date(tx.date).toISOString(),
+      })),
+    [],
+  )
+
+  // Search and type filtering happen on the server; debounce to avoid a request
+  // per keystroke. The first render uses the server-rendered page as-is.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    const handle = setTimeout(() => {
+      fetch(`/api/transactions?${buildParams()}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { items: ApiTransaction[]; nextCursor: string | null; total: number } | null) => {
+          if (!data) return
+          setTransactions(mapItems(data.items))
+          setCursor(data.nextCursor)
+          setTotal(data.total)
+        })
+        .catch(() => toast.error(t("tx.loadError")))
+    }, 300)
+    return () => clearTimeout(handle)
+  }, [buildParams, mapItems, t])
 
   async function loadMore() {
     if (!cursor || loadingMore) return
     setLoadingMore(true)
     try {
-      const res = await fetch(`/api/transactions?limit=100&cursor=${encodeURIComponent(cursor)}`)
-      if (!res.ok) return
-      const data = (await res.json()) as { items: ApiTransaction[]; nextCursor: string | null }
-      setTransactions((previous) => [
-        ...previous,
-        ...data.items.map((tx) => ({
-          ...tx,
-          amount: Number(tx.amount),
-          date: new Date(tx.date).toISOString(),
-        })),
-      ])
+      const res = await fetch(`/api/transactions?${buildParams(cursor)}`)
+      if (!res.ok) {
+        toast.error(t("tx.loadError"))
+        return
+      }
+      const data = (await res.json()) as { items: ApiTransaction[]; nextCursor: string | null; total: number }
+      setTransactions((previous) => [...previous, ...mapItems(data.items)])
       setCursor(data.nextCursor)
+      setTotal(data.total)
+    } catch {
+      toast.error(t("tx.loadError"))
     } finally {
       setLoadingMore(false)
     }
   }
 
-  const filtered = transactions
-    .filter((t) => {
-      if (typeFilter !== "all" && t.type !== typeFilter) return false
-      if (search) {
-        const s = search.toLowerCase()
-        return (
-          t.description?.toLowerCase().includes(s) ||
-          t.category?.name.toLowerCase().includes(s) ||
-          t.account.name.toLowerCase().includes(s)
-        )
-      }
-      return true
-    })
-    .sort((a, b) => {
-      if (sort === "date") return new Date(b.date).getTime() - new Date(a.date).getTime()
-      return b.amount - a.amount
-    })
+  const filtered = [...transactions].sort((a, b) => {
+    if (sort === "date") return new Date(b.date).getTime() - new Date(a.date).getTime()
+    return b.amount - a.amount
+  })
 
   return (
     <div className="space-y-3">
@@ -197,9 +230,9 @@ export function TransactionTable({
           </TableBody>
         </Table>
       </div>
-      {filtered.length > 0 && (
+      {total > 0 && (
         <p className="tnum text-xs text-muted" role="status">
-          {filtered.length !== 1 ? t("tx.countMany", { n: filtered.length }) : t("tx.countOne", { n: filtered.length })}
+          {total !== 1 ? t("tx.countMany", { n: total }) : t("tx.countOne", { n: total })}
         </p>
       )}
       {cursor && (

@@ -3,7 +3,7 @@ import { withOrg, parseBody } from "@/lib/api"
 import { bankSyncSchema } from "@/lib/schemas"
 import { prisma } from "@/lib/prisma"
 import { decrypt } from "@/lib/crypto"
-import { getBankProvider } from "@/lib/bank"
+import { getBankProvider, type BankTransaction } from "@/lib/bank"
 import { recomputeAccountBalance } from "@/lib/accounts"
 import { firstMatchingRule } from "@/lib/category-rules"
 
@@ -36,73 +36,80 @@ export const POST = withOrg(async ({ orgId }, req) => {
         where: { id: connectionId },
         data: { lastSyncAt: new Date(), status: "active" },
       })
-      return NextResponse.json({ imported: 0, total: 0 })
+      return NextResponse.json({ imported: 0, skipped: 0, total: 0, accounts: 0 })
     }
 
-    const parsed = txs.map((tx) => ({ tx, date: new Date(tx.date) }))
-    const invalid = parsed.find((row) => Number.isNaN(row.date.getTime()))
-    if (invalid) throw new Error(`Invalid transaction date from provider: ${invalid.tx.date}`)
-
-    let minTime = parsed[0].date.getTime()
-    let maxTime = minTime
-    for (const row of parsed) {
-      const time = row.date.getTime()
-      if (time < minTime) minTime = time
-      if (time > maxTime) maxTime = time
+    for (const tx of txs) {
+      if (Number.isNaN(new Date(tx.date).getTime())) {
+        throw new Error(`Invalid transaction date from provider: ${tx.date}`)
+      }
     }
 
-    const providerAccount = providerAccounts.find((a) => a.id === accountId)
-    const accountName =
-      providerAccount?.name ?? `${connection.institutionName ?? connection.provider} — ${accountId}`
-    const currency = providerAccount?.currency ?? org?.currency ?? "USD"
+    // Group by the provider's account id: Plaid returns the whole item, so a
+    // single sync can span several accounts.
+    const groups = new Map<string, BankTransaction[]>()
+    for (const tx of txs) {
+      const list = groups.get(tx.accountId) ?? []
+      list.push(tx)
+      groups.set(tx.accountId, list)
+    }
 
-    let account = await prisma.account.findFirst({ where: { organizationId: orgId, name: accountName } })
-    if (!account) {
-      account = await prisma.account.create({
-        data: { name: accountName, type: "bank", balance: 0, currency, organizationId: orgId },
+    let imported = 0
+    let skipped = 0
+
+    for (const [providerAccountId, list] of groups) {
+      const providerAccount = providerAccounts.find((a) => a.id === providerAccountId)
+      const accountName =
+        providerAccount?.name ?? `${connection.institutionName ?? connection.provider} — ${providerAccountId}`
+      const currency = providerAccount?.currency ?? org?.currency ?? "USD"
+
+      // Resolve by the stable provider id, not by a display name that can repeat.
+      let account = await prisma.account.findFirst({
+        where: { organizationId: orgId, externalId: providerAccountId },
       })
-    }
+      if (!account) {
+        account = await prisma.account.create({
+          data: {
+            name: accountName,
+            type: "bank",
+            balance: 0,
+            currency,
+            externalId: providerAccountId,
+            organizationId: orgId,
+          },
+        })
+      }
 
-    // External ids live in the description as "[id] text" until a dedicated
-    // column exists. Read the range once and dedupe in memory.
-    const existing = await prisma.transaction.findMany({
-      where: {
-        organizationId: orgId,
+      const rows = list.map((tx) => ({
+        type: tx.type,
+        amount: tx.amount,
+        description: tx.description,
+        date: new Date(tx.date),
         accountId: account.id,
-        date: { gte: new Date(minTime), lte: new Date(maxTime) },
-      },
-      select: { description: true },
-    })
-    const seen = new Set<string>()
-    for (const row of existing) {
-      const match = row.description?.match(/^\[([^\]]+)\]/)
-      if (match) seen.add(match[1])
-    }
-
-    const data = parsed
-      .filter((row) => !seen.has(row.tx.id))
-      .map((row) => ({
-        type: row.tx.type,
-        amount: row.tx.amount,
-        description: `[${row.tx.id}] ${row.tx.description}`,
-        date: row.date,
-        accountId: account.id,
-        categoryId: firstMatchingRule(rules, row.tx.description),
+        categoryId: firstMatchingRule(rules, tx.description),
         organizationId: orgId,
+        externalId: tx.id,
       }))
 
-    for (let i = 0; i < data.length; i += CHUNK_SIZE) {
-      await prisma.transaction.createMany({ data: data.slice(i, i + CHUNK_SIZE) })
-    }
+      // The unique (organizationId, accountId, externalId) index makes this
+      // idempotent even with concurrent syncs.
+      const before = await prisma.transaction.count({ where: { accountId: account.id } })
+      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+        await prisma.transaction.createMany({ data: rows.slice(i, i + CHUNK_SIZE), skipDuplicates: true })
+      }
+      const after = await prisma.transaction.count({ where: { accountId: account.id } })
 
-    if (data.length > 0) await recomputeAccountBalance(account.id)
+      imported += after - before
+      skipped += rows.length - (after - before)
+      await recomputeAccountBalance(account.id)
+    }
 
     await prisma.bankConnection.update({
       where: { id: connectionId },
       data: { lastSyncAt: new Date(), status: "active" },
     })
 
-    return NextResponse.json({ imported: data.length, total: txs.length })
+    return NextResponse.json({ imported, skipped, total: txs.length, accounts: groups.size })
   } catch (e) {
     await prisma.bankConnection
       .update({ where: { id: connectionId }, data: { status: "error" } })

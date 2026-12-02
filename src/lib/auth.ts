@@ -26,8 +26,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null
-        const email = (credentials.email as string).trim().toLowerCase()
-        // ponytail: throttle credential/2FA attempts per account; in-memory only.
+        const email = (credentials.email as string).trim().toLowerCase().slice(0, 160)
+        // Throttle credential/2FA attempts per account (shared store in production).
         if (!(await rateLimit(`login:${email}`, 10, 15 * 60 * 1000)).ok) return null
         const user = await prisma.user.findFirst({
           where: { email: { equals: email, mode: "insensitive" } },

@@ -39,7 +39,7 @@ export function convert(amount: number, from: string, to: string, rates: Record<
   return convertDetailed(amount, from, to, rates).value
 }
 
-/** Currencies in the list that have no rate (excluding the base currency). */
+/** Currencies in the list that have no rate. Callers may also drop the base. */
 export function missingRateCurrencies(
   rates: Record<string, number>,
   currencies: (string | null | undefined)[],

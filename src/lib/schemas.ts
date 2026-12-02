@@ -274,11 +274,13 @@ export const bankConnectionSchema = z.object({
   params: z.record(z.string(), z.string()).optional(),
 })
 
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
 export const bankSyncSchema = z.object({
   connectionId: id,
   accountId: z.string().min(1).max(200),
-  fromDate: z.string().max(40).optional(),
-  toDate: z.string().max(40).optional(),
+  fromDate: isoDate.optional(),
+  toDate: isoDate.optional(),
 })
 
 export const registerSchema = z.object({

@@ -6,12 +6,20 @@ import { recoverySchema } from "@/lib/schemas"
 import { rateLimit, clientIp } from "@/lib/rate-limit"
 
 export async function POST(req: Request) {
-  const limit = await rateLimit(`recovery:${clientIp(req)}`, 5, 60 * 60 * 1000)
-  if (!limit.ok) {
-    return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } })
+  // Coarse per-IP cap plus a strict per-email cap, so one attacker cannot lock
+  // password recovery for the whole instance when no trusted proxy is set.
+  const ipLimit = await rateLimit(`recovery:ip:${clientIp(req)}`, 120, 60 * 60 * 1000)
+  if (!ipLimit.ok) {
+    return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(ipLimit.retryAfter) } })
   }
   try {
     const { email, code, newPassword } = await parseBody(req, recoverySchema)
+
+    const emailLimit = await rateLimit(`recovery:${email}`, 5, 60 * 60 * 1000)
+    if (!emailLimit.ok) {
+      return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(emailLimit.retryAfter) } })
+    }
+
 
     const user = await prisma.user.findFirst({
       where: { email: { equals: email, mode: "insensitive" } },

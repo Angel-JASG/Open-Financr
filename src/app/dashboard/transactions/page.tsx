@@ -17,10 +17,11 @@ export default async function TransactionsPage() {
   if (!user) redirect("/login")
   const orgId = user.activeOrgId
 
-  const [transactions, accounts, categories] = await Promise.all([
+  const [transactions, accounts, categories, total] = await Promise.all([
     prisma.transaction.findMany({ where: { organizationId: orgId }, include: { category: true, account: true, project: true, transferAccount: { select: { id: true, name: true } } }, orderBy: [{ date: "desc" }, { id: "desc" }], take: 101 }),
     prisma.account.findMany({ where: { organizationId: orgId } }),
     prisma.category.findMany({ where: { organizationId: orgId } }),
+    prisma.transaction.count({ where: { organizationId: orgId } }),
   ])
 
   const plainAccounts = accounts.map((a) => ({ id: a.id, name: a.name, type: a.type }))
@@ -55,7 +56,7 @@ export default async function TransactionsPage() {
           </>
         }
       />
-      <TransactionTable transactions={plainTransactions} currency={user.activeOrg.currency} nextCursor={nextCursor} />
+      <TransactionTable transactions={plainTransactions} currency={user.activeOrg.currency} nextCursor={nextCursor} total={total} />
     </div>
   )
 }
