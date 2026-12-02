@@ -23,10 +23,16 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/src/generated ./src/generated
+# The standalone trace keeps only the ESM entrypoints, which breaks the Prisma
+# CLI and the seed script (CommonJS resolution). Ship the full dependency tree so
+# the documented `npx prisma migrate deploy` and `npx tsx prisma/seed.ts` work.
+COPY --from=deps /app/node_modules ./node_modules
 
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
 
 CMD ["node", "server.js"]

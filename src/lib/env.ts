@@ -43,4 +43,7 @@ export function assertProductionSecrets(): void {
   if (process.env.NODE_ENV !== "production") return
   assertSecret("AUTH_SECRET")
   assertSecret("BANK_ENCRYPTION_KEY")
+  if (!process.env.DATABASE_URL?.trim()) {
+    throw new Error("DATABASE_URL is required in production")
+  }
 }
