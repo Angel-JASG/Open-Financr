@@ -28,16 +28,16 @@ datos saliendo de tu servidor.
 
 ## Capturas
 
-![Dashboard](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/dashboard.png)
 <sub>**Dashboard** · health score, patrimonio y flujo del mes</sub>
 
-![Transacciones](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/transactions.png)
+![Transacciones](docs/screenshots/transactions.png)
 <sub>**Transacciones** · búsqueda y filtros en servidor</sub>
 
-![Cuentas](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/accounts.png)
+![Cuentas](docs/screenshots/accounts.png)
 <sub>**Cuentas** · saldos derivados de las transacciones</sub>
 
-![Research](https://git.alpyr.net/Alpyr/Open-Financr/raw/branch/main/docs/screenshots/research.png)
+![Research](docs/screenshots/research.png)
 <sub>**Research de inversiones** · fundamentales, entorno y tesis</sub>
 
 ## Funcionalidades
