@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { SettingsContent } from "@/components/settings/settings-content"
+import { DangerZone } from "@/components/settings/danger-zone"
 import { serialize } from "@/lib/serialize"
 import { PageHeader } from "@/components/finance/primitives"
 import { getT } from "@/lib/i18n-server"
@@ -45,6 +46,7 @@ export default async function SettingsPage() {
         hasRecoveryCode={!!user.recoveryCode}
         invitations={serialize(invitations) as any}
       />
+      <DangerZone />
     </div>
   )
 }
