@@ -73,7 +73,10 @@ export default function KanbanPage() {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const tasksRef = useRef(tasks)
-  tasksRef.current = tasks
+
+  useEffect(() => {
+    tasksRef.current = tasks
+  }, [tasks])
 
   useEffect(() => {
     fetch("/api/tasks").then((r) => r.json()).then(setTasks)

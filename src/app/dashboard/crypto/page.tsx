@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -21,8 +21,18 @@ const SYMBOL_TO_COINGECKO: Record<string, string> = {
   xrp: "ripple", ada: "cardano", dot: "polkadot", doge: "dogecoin", avax: "avalanche-2",
 }
 
+type CryptoPrice = { usd: number; mxn: number; usd_24h_change: number }
+type Holding = {
+  id: string
+  symbol: string
+  name: string
+  amount: number | string
+  purchasePrice: number | string
+  purchaseCurrency?: string
+}
+
 interface CachedPrices {
-  data: Record<string, { usd: number; mxn: number; usd_24h_change: number }>
+  data: Record<string, CryptoPrice>
   ts: number
 }
 
@@ -37,14 +47,14 @@ function getCachedPrices(): CachedPrices | null {
   } catch { return null }
 }
 
-function setCachedPrices(data: Record<string, any>) {
+function setCachedPrices(data: Record<string, CryptoPrice>) {
   localStorage.setItem("of_crypto_prices", JSON.stringify({ data, ts: Date.now() }))
 }
 
 export default function CryptoPage() {
   const t = useT()
-  const [holdings, setHoldings] = useState<any[]>([])
-  const [prices, setPrices] = useState<Record<string, { usd: number; mxn: number; usd_24h_change: number }>>({})
+  const [holdings, setHoldings] = useState<Holding[]>([])
+  const [prices, setPrices] = useState<Record<string, CryptoPrice>>({})
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadingPrices, setLoadingPrices] = useState(false)
@@ -54,7 +64,7 @@ export default function CryptoPage() {
     fetch("/api/crypto").then((r) => r.json()).then(setHoldings)
   }, [])
 
-  async function fetchPrices(force = false) {
+  const fetchPrices = useCallback(async (force = false) => {
     if (holdings.length === 0) return
     const cache = !force ? getCachedPrices() : null
     if (cache) {
@@ -82,11 +92,14 @@ export default function CryptoPage() {
     } finally {
       setLoadingPrices(false)
     }
-  }
+  }, [holdings, t])
 
   useEffect(() => {
-    fetchPrices()
-  }, [holdings])
+    void (async () => {
+      await Promise.resolve()
+      void fetchPrices()
+    })()
+  }, [fetchPrices])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setLoading(true)

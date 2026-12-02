@@ -10,6 +10,7 @@ export class MockProvider implements BankProvider {
   }
 
   async getAccounts(_accessToken: string): Promise<BankAccount[]> {
+    void _accessToken
     return [
       { id: "mock-acc-1", name: "Cuenta corriente", type: "checking", balance: 45230.5, currency: "MXN", accountNumber: "****1234" },
       { id: "mock-acc-2", name: "Tarjeta de crédito", type: "credit", balance: -3200, currency: "MXN", accountNumber: "****5678" },
@@ -17,6 +18,7 @@ export class MockProvider implements BankProvider {
   }
 
   async getTransactions(_accessToken: string, accountId: string, fromDate?: string, toDate?: string): Promise<BankTransaction[]> {
+    void _accessToken
     const txs: BankTransaction[] = []
     const start = fromDate ? new Date(fromDate) : new Date(Date.now() - 30 * 86400000)
     const end = toDate ? new Date(toDate) : new Date()
@@ -39,6 +41,7 @@ export class MockProvider implements BankProvider {
   }
 
   async disconnect(_accessToken: string): Promise<void> {
+    void _accessToken
     // noop
   }
 

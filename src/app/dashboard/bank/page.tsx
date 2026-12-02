@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { formatDate } from "@/lib/utils"
 import { COUNTRIES } from "@/lib/countries"
@@ -43,7 +42,6 @@ const PROVIDER_LABELS: Record<string, "bank.provider.dev" | "bank.provider.belvo
 }
 
 export default function BankPage() {
-  const router = useRouter()
   const t = useT()
   const [connections, setConnections] = useState<Connection[]>([])
   const [loading, setLoading] = useState(true)
@@ -66,15 +64,25 @@ export default function BankPage() {
 
   useEffect(() => {
     if (!showForm) return
-    setLoadingInstitutions(true)
-    fetch(`/api/bank/institutions?provider=${provider}&country=${country}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) setInstitutions(data)
-        else setInstitutions([])
-      })
-      .catch(() => setInstitutions([]))
-      .finally(() => setLoadingInstitutions(false))
+    let cancelled = false
+    void (async () => {
+      // Defer state updates out of the effect body (react-hooks/set-state-in-effect).
+      await Promise.resolve()
+      if (cancelled) return
+      setLoadingInstitutions(true)
+      try {
+        const res = await fetch(`/api/bank/institutions?provider=${provider}&country=${country}`)
+        const data = await res.json()
+        if (!cancelled) setInstitutions(Array.isArray(data) ? data : [])
+      } catch {
+        if (!cancelled) setInstitutions([])
+      } finally {
+        if (!cancelled) setLoadingInstitutions(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [provider, country, showForm])
 
   async function fetchConnections() {

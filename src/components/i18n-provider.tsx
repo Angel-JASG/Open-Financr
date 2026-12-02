@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext } from "react"
+import { createContext, useCallback, useContext } from "react"
 import { defaultLocale, translate, type Locale, type MessageKey } from "@/lib/i18n"
 
 const LocaleContext = createContext<Locale>(defaultLocale)
@@ -17,5 +17,5 @@ export type T = (key: MessageKey, vars?: Record<string, string | number>) => str
 
 export function useT(): T {
   const locale = useLocale()
-  return (key, vars) => translate(locale, key, vars)
+  return useCallback((key, vars) => translate(locale, key, vars), [locale])
 }

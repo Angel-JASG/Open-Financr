@@ -10,10 +10,20 @@ import { CartesianGrid } from "recharts"
 import { convert } from "@/lib/fx"
 import { useT, useLocale } from "@/components/i18n-provider"
 
+type IncomeTx = {
+  id: string
+  type: string
+  amount: number | string
+  date: string
+  description?: string | null
+  account?: { currency?: string }
+  category?: { name?: string }
+}
+
 export function IncomeReportTab() {
   const t = useT()
   const locale = useLocale()
-  const [tx, setTx] = useState<any[]>([])
+  const [tx, setTx] = useState<IncomeTx[]>([])
   const [loading, setLoading] = useState(true)
   const [base, setBase] = useState("MXN")
   const [rates, setRates] = useState<Record<string, number>>({})
@@ -34,8 +44,8 @@ export function IncomeReportTab() {
   }, [])
 
   const toBase = (amount: number, from: string) => convert(amount, from, base, rates)
-  const incomeTx = tx.filter((x: any) => x.type === "income")
-  const totalIncome = incomeTx.reduce((s: number, x: any) => s + toBase(Number(x.amount), x.account?.currency ?? base), 0)
+  const incomeTx = tx.filter((x) => x.type === "income")
+  const totalIncome = incomeTx.reduce((s, x) => s + toBase(Number(x.amount), x.account?.currency ?? base), 0)
 
   const byCategory: Record<string, number> = {}
   const byMonth: Record<string, { total: number; label: string }> = {}
@@ -96,7 +106,7 @@ export function IncomeReportTab() {
                 <CartesianGrid {...chartGridProps} />
                 <XAxis dataKey="month" {...chartAxisProps} />
                 <YAxis {...chartAxisProps} />
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: any) => formatCurrency(v as number, base)} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: unknown) => formatCurrency(Number(v), base)} />
                 <Bar dataKey="ingresos" name={t("reports.tab.income")} fill={C.income} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -113,7 +123,7 @@ export function IncomeReportTab() {
                 <Pie data={categoryData} cx="50%" cy="50%" outerRadius={90} dataKey="value" label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}>
                   {categoryData.map((_, i) => <Cell key={i} fill={C.palette[i % C.palette.length]} />)}
                 </Pie>
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: any) => formatCurrency(v as number, base)} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: unknown) => formatCurrency(Number(v), base)} />
               </PieChart>
             </ResponsiveContainer>
           )}

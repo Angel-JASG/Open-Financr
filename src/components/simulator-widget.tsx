@@ -43,7 +43,7 @@ export function SimulatorWidget() {
   const [monthly, setMonthly] = useState(2000)
   const [rate, setRate] = useState(8)
   const [years, setYears] = useState(10)
-  const [inflation, setInflation] = useState(3)
+  const [inflation] = useState(3)
 
   const projection = useMemo(() => compoundProjection(initial, monthly, rate, years, inflation), [initial, monthly, rate, years, inflation])
   const last = projection[projection.length - 1]

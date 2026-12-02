@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
-import { formatCurrency, formatDate, cn } from "@/lib/utils"
+import { formatDate, cn } from "@/lib/utils"
 import { CalendarClock, AlertTriangle, Check } from "lucide-react"
 import { toast } from "sonner"
 import { CurrencyDisplay } from "@/components/finance/currency-display"

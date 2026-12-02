@@ -8,6 +8,28 @@ const BELVO_BASE = process.env.BELVO_ENV === "production"
   ? "https://api.belvo.com"
   : "https://sandbox.belvo.com"
 
+type BelvoLink = { id: string; refresh_token?: string }
+type BelvoAccount = {
+  id: string
+  name: string
+  type?: { value?: string }
+  balance?: { current?: number }
+  currency?: string
+  number?: string
+}
+type BelvoTransaction = {
+  id: string
+  amount: number
+  description?: string
+  merchant?: { name?: string }
+  value_date: string
+  type?: string
+  category?: string
+}
+type BelvoInstitutionList = {
+  results: { name: string; display_name: string; country_code: string }[]
+}
+
 export class BelvoProvider implements BankProvider {
   name = "belvo"
 
@@ -34,7 +56,7 @@ export class BelvoProvider implements BankProvider {
       }),
     })
     if (!res.ok) throw new Error(`Belvo connect failed: ${res.status}`)
-    const data = await res.json()
+    const data = (await res.json()) as BelvoLink
     return { accessToken: data.id, refreshToken: data.refresh_token }
   }
 
@@ -42,13 +64,13 @@ export class BelvoProvider implements BankProvider {
     const headers = await this.authHeaders()
     const res = await fetch(`${BELVO_BASE}/api/accounts/?link=${accessToken}`, { headers })
     if (!res.ok) throw new Error(`Belvo accounts failed: ${res.status}`)
-    const data = await res.json()
-    return data.map((a: any) => ({
+    const data = (await res.json()) as BelvoAccount[]
+    return data.map((a) => ({
       id: a.id,
       name: a.name,
       type: a.type?.value || "checking",
       balance: a.balance?.current || 0,
-      currency: a.currency,
+      currency: a.currency ?? "USD",
       accountNumber: a.number,
     }))
   }
@@ -60,8 +82,8 @@ export class BelvoProvider implements BankProvider {
     if (toDate) params.set("date_to", toDate)
     const res = await fetch(`${BELVO_BASE}/api/transactions/?${params.toString()}`, { headers })
     if (!res.ok) throw new Error(`Belvo transactions failed: ${res.status}`)
-    const data = await res.json()
-    return data.map((t: any) => ({
+    const data = (await res.json()) as BelvoTransaction[]
+    return data.map((t) => ({
       id: t.id,
       accountId,
       amount: Math.abs(t.amount),
@@ -81,7 +103,7 @@ export class BelvoProvider implements BankProvider {
     const headers = await this.authHeaders()
     const res = await fetch(`${BELVO_BASE}/api/institutions/?page_size=200`, { headers })
     if (!res.ok) return []
-    const data = await res.json()
-    return data.results.map((i: any) => ({ id: i.name, name: i.display_name, country: i.country_code }))
+    const data = (await res.json()) as BelvoInstitutionList
+    return data.results.map((i) => ({ id: i.name, name: i.display_name, country: i.country_code }))
   }
 }

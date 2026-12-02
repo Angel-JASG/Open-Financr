@@ -3,7 +3,6 @@ import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { SettingsContent } from "@/components/settings/settings-content"
 import { DangerZone } from "@/components/settings/danger-zone"
-import { serialize } from "@/lib/serialize"
 import { PageHeader } from "@/components/finance/primitives"
 import { getT } from "@/lib/i18n-server"
 
@@ -42,9 +41,15 @@ export default async function SettingsPage() {
       <SettingsContent
         user={{ id: user.id, name: user.name || "", email: user.email, image: user.image }}
         org={user.activeOrg}
-        members={serialize(members) as any}
+        members={members.map((m) => ({ id: m.id, role: m.role, user: { ...m.user, name: m.user.name ?? "" } }))}
         hasRecoveryCode={!!user.recoveryCode}
-        invitations={serialize(invitations) as any}
+        invitations={invitations.map((i) => ({
+          id: i.id,
+          email: i.email,
+          role: i.role,
+          token: i.token,
+          expiresAt: i.expiresAt.toISOString(),
+        }))}
       />
       <DangerZone />
     </div>

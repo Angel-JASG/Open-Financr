@@ -1,12 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { formatCurrency } from "@/lib/utils"
 import { getCountryConfig, COUNTRIES } from "@/lib/countries"
 import { Plus, Trash2, Edit2, Bot, Copy, Check } from "lucide-react"
 import { toast } from "sonner"
@@ -29,6 +27,8 @@ interface TaxTemplate {
   }
   isDefault: boolean
 }
+
+type TaxTransaction = { id: string; type: string; amount: number | string; date: string }
 
 const triggerClass = "inline-flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 h-8"
 
@@ -64,11 +64,10 @@ function calculateTax(amount: number, config: TaxTemplate["config"]) {
 }
 
 export default function TaxesPage() {
-  const router = useRouter()
   const t = useT()
   const locale = useLocale()
   const [templates, setTemplates] = useState<TaxTemplate[]>([])
-  const [transactions, setTransactions] = useState<any[]>([])
+  const [transactions, setTransactions] = useState<TaxTransaction[]>([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<TaxTemplate | null>(null)
@@ -121,7 +120,7 @@ export default function TaxesPage() {
       country: t.country,
       type: t.config.type,
       rate: t.config.rate?.toString() || "0",
-      appliesTo: (t.config.appliesTo as any) || "income",
+      appliesTo: t.config.appliesTo || "income",
       brackets: t.config.brackets?.map((b) => ({ limit: b.limit.toString(), rate: b.rate.toString() })) || [{ limit: "", rate: "" }],
     })
     setOpen(true)
@@ -229,7 +228,7 @@ export default function TaxesPage() {
                       <Input id="tax-rate" value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} type="number" step="0.001" required className="tnum border-line bg-surface" />
                     </FormField>
                     <FormField label={t("taxes.field.applies")} htmlFor="tax-applies">
-                      <NativeSelect id="tax-applies" value={form.appliesTo} onChange={(v) => setForm({ ...form, appliesTo: v as any })}>
+                      <NativeSelect id="tax-applies" value={form.appliesTo} onChange={(v) => setForm({ ...form, appliesTo: v as "income" | "expense" | "net" })}>
                         <option value="income">{t("taxes.applies.income")}</option>
                         <option value="expense">{t("taxes.applies.expense")}</option>
                         <option value="net">{t("taxes.applies.net")}</option>

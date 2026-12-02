@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -23,7 +22,6 @@ type Org = { id: string; name: string; type: string; _count: { members: number }
 type MemberOrg = { organization: Org; role: string }
 
 export function OrgSwitcher() {
-  const { data: session } = useSession()
   const router = useRouter()
   const t = useT()
   const [orgs, setOrgs] = useState<MemberOrg[]>([])

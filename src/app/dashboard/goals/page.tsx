@@ -35,13 +35,19 @@ const GOAL_LABEL_KEYS = {
 export default function GoalsPage() {
   const t = useT()
   const [goals, setGoals] = useState<Goal[]>([])
+  const [now, setNow] = useState(0)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Goal | null>(null)
 
   const [form, setForm] = useState({ name: "", targetAmount: "", currentAmount: "", deadline: "", type: "savings" })
 
   useEffect(() => {
-    fetch("/api/goals").then((r) => r.json()).then(setGoals)
+    fetch("/api/goals")
+      .then((r) => r.json())
+      .then((data) => {
+        setGoals(data)
+        setNow(Date.now())
+      })
   }, [])
 
   function resetForm() {
@@ -89,8 +95,8 @@ export default function GoalsPage() {
   }
 
   function daysUntil(dateStr: string | null) {
-    if (!dateStr) return null
-    return Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000)
+    if (!dateStr || now === 0) return null
+    return Math.ceil((new Date(dateStr).getTime() - now) / 86400000)
   }
 
   return (

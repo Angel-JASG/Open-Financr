@@ -10,6 +10,28 @@ const PLAID_BASE: Record<string, string> = {
   production: "https://production.plaid.com",
 }
 
+type PlaidExchange = { access_token: string; item_id?: string }
+type PlaidAccount = {
+  account_id: string
+  name: string
+  type: string
+  balances?: { current?: number; iso_currency_code?: string }
+  mask?: string
+}
+type PlaidAccountsResponse = { accounts: PlaidAccount[] }
+type PlaidTransaction = {
+  transaction_id: string
+  account_id: string
+  amount: number
+  name: string
+  date: string
+  category?: string[]
+}
+type PlaidTransactionsResponse = { transactions: PlaidTransaction[] }
+type PlaidInstitutionsResponse = {
+  institutions: { institution_id: string; name: string; country_codes?: string[] }[]
+}
+
 export class PlaidProvider implements BankProvider {
   name = "plaid"
 
@@ -18,7 +40,7 @@ export class PlaidProvider implements BankProvider {
     return PLAID_BASE[env] || PLAID_BASE.sandbox
   }
 
-  private async post(path: string, body: object) {
+  private async post<T>(path: string, body: object): Promise<T> {
     const clientId = process.env.PLAID_CLIENT_ID
     const secret = process.env.PLAID_SECRET
     if (!clientId || !secret) throw new Error("Plaid credentials not configured")
@@ -28,25 +50,25 @@ export class PlaidProvider implements BankProvider {
       body: JSON.stringify({ client_id: clientId, secret, ...body }),
     })
     if (!res.ok) throw new Error(`Plaid ${path} failed: ${res.status}`)
-    return res.json()
+    return (await res.json()) as T
   }
 
   async connect(institutionId: string, params?: Record<string, string>): Promise<{ accessToken: string; refreshToken?: string }> {
     // In production, this would exchange a public_token from Plaid Link frontend
     // Here we simulate the exchange for backend completion
     if (!params?.public_token) throw new Error("public_token required from Plaid Link")
-    const data = await this.post("/item/public_token/exchange", { public_token: params.public_token })
+    const data = await this.post<PlaidExchange>("/item/public_token/exchange", { public_token: params.public_token })
     return { accessToken: data.access_token, refreshToken: data.item_id }
   }
 
   async getAccounts(accessToken: string): Promise<BankAccount[]> {
-    const data = await this.post("/accounts/get", { access_token: accessToken })
-    return data.accounts.map((a: any) => ({
+    const data = await this.post<PlaidAccountsResponse>("/accounts/get", { access_token: accessToken })
+    return data.accounts.map((a) => ({
       id: a.account_id,
       name: a.name,
       type: a.type,
-      balance: a.balances.current || 0,
-      currency: a.balances.iso_currency_code,
+      balance: a.balances?.current || 0,
+      currency: a.balances?.iso_currency_code ?? "USD",
       accountNumber: a.mask ? `****${a.mask}` : undefined,
     }))
   }
@@ -54,12 +76,12 @@ export class PlaidProvider implements BankProvider {
   async getTransactions(accessToken: string, _accountId: string, fromDate?: string, toDate?: string): Promise<BankTransaction[]> {
     const start = fromDate || new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0]
     const end = toDate || new Date().toISOString().split("T")[0]
-    const data = await this.post("/transactions/get", {
+    const data = await this.post<PlaidTransactionsResponse>("/transactions/get", {
       access_token: accessToken,
       start_date: start,
       end_date: end,
     })
-    return data.transactions.map((t: any) => ({
+    return data.transactions.map((t) => ({
       id: t.transaction_id,
       accountId: t.account_id,
       amount: Math.abs(t.amount),
@@ -71,12 +93,16 @@ export class PlaidProvider implements BankProvider {
   }
 
   async disconnect(accessToken: string): Promise<void> {
-    await this.post("/item/remove", { access_token: accessToken })
+    await this.post<Record<string, unknown>>("/item/remove", { access_token: accessToken })
   }
 
   async getInstitutions(): Promise<{ id: string; name: string; country: string }[]> {
     // Plaid institutions list requires country_codes
-    const data = await this.post("/institutions/get", { count: 200, offset: 0, country_codes: ["US", "CA", "GB", "ES", "FR", "DE"] })
-    return data.institutions.map((i: any) => ({ id: i.institution_id, name: i.name, country: i.country_codes?.[0] || "" }))
+    const data = await this.post<PlaidInstitutionsResponse>("/institutions/get", {
+      count: 200,
+      offset: 0,
+      country_codes: ["US", "CA", "GB", "ES", "FR", "DE"],
+    })
+    return data.institutions.map((i) => ({ id: i.institution_id, name: i.name, country: i.country_codes?.[0] || "" }))
   }
 }
