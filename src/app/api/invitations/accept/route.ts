@@ -11,6 +11,12 @@ export const POST = withOrg(async ({ userId }, req) => {
     return NextResponse.json({ error: "Invitación inválida o expirada" }, { status: 400 })
   }
 
+  // The invitation is bound to the email it was created for.
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
+  if (!user || user.email.toLowerCase() !== invitation.email.toLowerCase()) {
+    return NextResponse.json({ error: "Esta invitación es para otro correo" }, { status: 403 })
+  }
+
   const existing = await prisma.membership.findUnique({
     where: { userId_organizationId: { userId, organizationId: invitation.organizationId } },
   })
