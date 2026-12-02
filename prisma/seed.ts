@@ -5,13 +5,27 @@ import "dotenv/config"
 
 const url = process.env.DATABASE_URL
 if (!url) throw new Error("DATABASE_URL not set")
+
+// Never seed a production database: this script creates demo accounts and can
+// wipe existing data when SEED_RESET=true.
+if (process.env.NODE_ENV === "production") {
+  console.error("Refusing to run the seed script with NODE_ENV=production.")
+  console.error("Seeding is for local development and disposable databases only.")
+  process.exit(1)
+}
+
 const adapter = new PrismaPg({ connectionString: url })
 const prisma = new PrismaClient({ adapter })
 
 async function main() {
   const existing = await prisma.user.findUnique({ where: { email: "admin@openfinancr.com" } })
   if (existing) {
-    console.log("Seed already applied. Resetting...")
+    if (process.env.SEED_RESET !== "true") {
+      console.error("Seed already applied for admin@openfinancr.com.")
+      console.error("Re-run with SEED_RESET=true to wipe the demo data (destructive, development only).")
+      process.exit(1)
+    }
+    console.log("SEED_RESET=true: wiping existing data...")
     // ponytail: TRUNCATE CASCADE instead of ordered deleteMany, covers all tables incl. future ones
     await prisma.$executeRawUnsafe(`TRUNCATE "User", "Organization" RESTART IDENTITY CASCADE`)
   }
@@ -30,7 +44,7 @@ async function main() {
 
   await prisma.user.create({
     data: {
-      name: "Ángel Flores", email: "admin@openfinancr.com", password: hashed,
+      name: "Admin Demo", email: "admin@openfinancr.com", password: hashed,
       activeOrgId: personalOrg.id,
       memberships: {
         create: [
