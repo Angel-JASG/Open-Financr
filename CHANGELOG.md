@@ -3,6 +3,29 @@
 All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.1.0] - 2026-12-02 — Initial public release
+
+First public beta. Not stable: the API and schema may change.
+
+### Launch preparation
+- Remove third-party transcriptions from the repository and its history.
+- Require `AUTH_SECRET`, `BANK_ENCRYPTION_KEY` and `DATABASE_URL` in production;
+  reject missing, short and placeholder values.
+- Invalidate sessions (`tokenVersion`) on password change, 2FA changes and
+  member removal; normalize emails; reject reused TOTP codes.
+- Do not trust `X-Forwarded-For` unless `TRUST_PROXY=true`; bind invitations to
+  the invited email; rate limit invitation creation.
+- Account deletion and full data export.
+- Decimal arithmetic for account balances; seed balances now match their
+  transactions.
+- Docker: required secrets, PostgreSQL no longer published, app healthcheck,
+  working `prisma migrate deploy` and seed inside the image.
+- Tests: Vitest unit + PostgreSQL integration, Playwright smoke and login.
+- Make `lint` pass; tighten CSP (no `unsafe-eval` in production) and add HSTS.
+- Manual stock provider by default; Yahoo Finance is opt-in.
+- Non-fiscal invoice wording, financial/tax disclaimers, completed third-party
+  notices, install and production guides.
+
 ## [Unreleased]
 
 ### Security
@@ -66,7 +89,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - TOTP 2FA (Vaultwarden-compatible), neon logo.
 - Multi-country taxes, bank connections, goals.
 - Multi-organization support (personal + business).
-- Invoicing (PDF/CFDI-ready), crypto portfolio, simulator, kanban, notes.
+- Invoicing (PDF, non-fiscal), crypto portfolio, simulator, kanban, notes.
 
 ### Changed
 - Restructured app; new design system with semantic tokens and dark mode.
