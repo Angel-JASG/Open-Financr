@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report security issues privately to **security@alpyr.net**. Do not open a public
+Report security issues privately to **teamalpyr@gmail.com**. Do not open a public
 issue for vulnerabilities. Include steps to reproduce, impact and a proof of
 concept. You can expect an acknowledgement within 72 hours.
 

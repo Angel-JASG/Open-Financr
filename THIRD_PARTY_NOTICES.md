@@ -78,4 +78,4 @@ not imply affiliation or endorsement, and can be replaced by operators.
 ## Reporting
 
 If you believe a component is missing from this notice, open an issue or email
-**security@alpyr.net**.
+**teamalpyr@gmail.com**.

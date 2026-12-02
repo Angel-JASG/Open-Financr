@@ -31,7 +31,7 @@ public.
 
 ## Enforcement
 
-Report incidents to **conduct@alpyr.net**. Reports are reviewed confidentially.
+Report incidents to **teamalpyr@gmail.com**. Reports are reviewed confidentially.
 Maintainers may remove comments, close issues or ban contributors. Consequences
 escalate from a private warning to a temporary or permanent ban.
 
