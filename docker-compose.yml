@@ -4,13 +4,17 @@ services:
     ports:
       - "${APP_PORT:-3000}:3000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       # The app always talks to the compose database, not to the host.
       DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required — generate one with "openssl rand -hex 32"}
       BANK_ENCRYPTION_KEY: ${BANK_ENCRYPTION_KEY:?BANK_ENCRYPTION_KEY is required — generate one with "openssl rand -hex 32"}
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      SECURITY_STORE: ${SECURITY_STORE:-postgres}
       NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
     depends_on:
       db:
@@ -45,6 +49,46 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
+  # One-off migration runner. Uses the tooling stage so the runtime image does
+  # not need the Prisma CLI:
+  #   docker compose run --rm migrate
+  migrate:
+    build:
+      context: .
+      target: tools
+    profiles: ["tools"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required}
+      NODE_ENV: production
+    depends_on:
+      db:
+        condition: service_healthy
+    command: npx prisma migrate deploy
+    restart: "no"
+
+  # One-off demo data loader. It uses the tooling stage (devDependencies + tsx)
+  # so the runtime image stays lean:
+  #   docker compose run --rm seed
+  seed:
+    build:
+      context: .
+      target: tools
+    profiles: ["tools"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required}
+      NODE_ENV: development
+    depends_on:
+      db:
+        condition: service_healthy
+    command: npx tsx prisma/seed.ts
+    restart: "no"
 
 volumes:
   pgdata:

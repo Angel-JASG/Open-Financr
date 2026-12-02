@@ -12,7 +12,7 @@ import { PageHeader, Metric } from "@/components/finance/primitives"
 import { CurrencyDisplay } from "@/components/finance/currency-display"
 import { generateNotifications } from "@/lib/notifications"
 import { computeHealthScore } from "@/lib/finance"
-import { getRates, convert } from "@/lib/fx"
+import { getRates, convertDetailed, missingRateCurrencies } from "@/lib/fx"
 import { getT } from "@/lib/i18n-server"
 import { OnboardingChecklist } from "@/components/dashboard/onboarding-checklist"
 import { AlertTriangle } from "lucide-react"
@@ -40,7 +40,12 @@ export default async function DashboardPage() {
   const n = (v: unknown) => Number(v || 0)
   const rates = await getRates()
   // Convert any account/transaction currency into the org's base currency.
-  const toBase = (amount: number, from: string) => convert(amount, from, cur, rates)
+  const toBase = (amount: number, from: string) => convertDetailed(amount, from, cur, rates).value
+  const missingCurrencies = missingRateCurrencies(rates, [
+    ...accounts.map((a) => a.currency),
+    ...transactions.map((t) => t.account.currency),
+    ...cryptoHoldings.map((h) => h.purchaseCurrency),
+  ]).filter((c) => c !== cur)
 
   // ── Balances ──
   const assets = accounts.filter((a) => a.type !== "credit" || n(a.balance) > 0).reduce((s, a) => s + toBase(n(a.balance), a.currency), 0) +
@@ -189,6 +194,13 @@ export default async function DashboardPage() {
       )}
 
       {/* 4 · Evolución */}
+      {missingCurrencies.length > 0 && (
+        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          <p className="text-sm text-muted">{t("fx.missing", { currencies: missingCurrencies.join(", ") })}</p>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <NetWorthChart data={netWorthData} />
         <OverviewChart data={chartData} />

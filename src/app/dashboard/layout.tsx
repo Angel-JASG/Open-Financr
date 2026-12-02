@@ -6,7 +6,7 @@ import { signOut, useSession } from "next-auth/react"
 import {
   LayoutDashboard, ArrowLeftRight, Landmark, CalendarDays, Target, Goal,
   FolderKanban, Receipt, BarChart3, ShieldCheck, Bitcoin, Building2,
-  Columns3, StickyNote, FlaskConical, Sparkles, Tags, Settings,
+  Columns3, StickyNote, FlaskConical, Tags, Settings,
   LineChart, Briefcase,
   LogOut, Menu, Search, ChevronLeft,
 } from "lucide-react"
@@ -56,7 +56,6 @@ const groups = [
       { href: "/dashboard/kanban", label: "nav.kanban", icon: Columns3 },
       { href: "/dashboard/notes", label: "nav.notes", icon: StickyNote },
       { href: "/dashboard/simulator", label: "nav.simulator", icon: FlaskConical },
-      { href: "/dashboard/ai-prompt", label: "nav.ai", icon: Sparkles },
     ],
   },
 ] as const

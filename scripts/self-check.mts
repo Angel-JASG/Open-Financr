@@ -112,7 +112,7 @@ assert.strictEqual(thin.verdict, "sin_datos")
 
 // rate limiter blocks past the limit within the window.
 const key = `selfcheck:${Date.now()}`
-for (let i = 0; i < 3; i++) assert.strictEqual(rateLimit(key, 3, 60_000).ok, true)
-assert.strictEqual(rateLimit(key, 3, 60_000).ok, false)
+for (let i = 0; i < 3; i++) assert.strictEqual((await rateLimit(key, 3, 60_000)).ok, true)
+assert.strictEqual((await rateLimit(key, 3, 60_000)).ok, false)
 
 console.log("self-check ok")

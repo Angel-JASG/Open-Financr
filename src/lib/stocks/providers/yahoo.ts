@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { fetchJson, num, type StockDataProvider, type StockFundamentalYear, type StockProfile, type StockQuote } from "./base"
 
 // ponytail: Yahoo's v8 chart and fundamentals-timeseries endpoints work without
@@ -15,14 +16,41 @@ export function cleanSymbol(symbol: string): string {
   return symbol.trim().toUpperCase().replace(/[^A-Z0-9.\-^]/g, "").slice(0, 12)
 }
 
-type ChartResponse = {
-  chart?: { result?: { meta?: Record<string, unknown> }[] }
-}
+const chartSchema = z.object({
+  chart: z
+    .object({
+      result: z.array(z.object({ meta: z.record(z.string(), z.unknown()) })).optional(),
+    })
+    .optional(),
+})
+
+const searchSchema = z.object({
+  quotes: z
+    .array(
+      z
+        .object({
+          symbol: z.string().optional(),
+          longname: z.string().optional(),
+          shortname: z.string().optional(),
+          exchDisp: z.string().optional(),
+          sector: z.string().optional(),
+          industry: z.string().optional(),
+        })
+        .passthrough(),
+    )
+    .optional(),
+})
+
+const timeseriesSchema = z.object({
+  timeseries: z
+    .object({
+      result: z.array(z.record(z.string(), z.unknown())).optional(),
+    })
+    .optional(),
+})
 
 type TimeseriesPoint = { asOfDate?: string; reportedValue?: { raw?: number } | number }
 type TimeseriesResult = { meta?: { type?: string[] }; [key: string]: unknown }
-type TimeseriesResponse = { timeseries?: { result?: TimeseriesResult[] } }
-type SearchResponse = { quotes?: { symbol?: string; longname?: string; shortname?: string; exchDisp?: string; sector?: string; industry?: string }[] }
 
 function rawValue(v: TimeseriesPoint["reportedValue"]): number {
   if (v && typeof v === "object") return num(v.raw)
@@ -34,7 +62,7 @@ export class YahooProvider implements StockDataProvider {
 
   async quote(symbol: string): Promise<StockQuote> {
     const s = cleanSymbol(symbol)
-    const data = await fetchJson<ChartResponse>(`${BASE}/v8/finance/chart/${s}?range=1d&interval=1d`)
+    const data = await fetchJson(`${BASE}/v8/finance/chart/${s}?range=1d&interval=1d`, chartSchema)
     const meta = data.chart?.result?.[0]?.meta
     if (!meta) throw new Error(`Sin cotización para ${s}`)
     const price = num(meta.regularMarketPrice)
@@ -49,7 +77,7 @@ export class YahooProvider implements StockDataProvider {
 
   async profile(symbol: string): Promise<StockProfile> {
     const s = cleanSymbol(symbol)
-    const data = await fetchJson<SearchResponse>(`${BASE}/v1/finance/search?q=${s}&quotesCount=1&newsCount=0`)
+    const data = await fetchJson(`${BASE}/v1/finance/search?q=${s}&quotesCount=1&newsCount=0`, searchSchema)
     const q = data.quotes?.find((x) => x.symbol === s) ?? data.quotes?.[0]
     if (!q) throw new Error(`Sin perfil para ${s}`)
     return {
@@ -67,8 +95,8 @@ export class YahooProvider implements StockDataProvider {
     const now = Math.floor(Date.now() / 1000)
     const from = now - 6 * 365 * 24 * 3600
     const url = `${BASE}/ws/fundamentals-timeseries/v1/finance/timeseries/${s}?symbol=${s}&type=${FUND_TYPES.join(",")}&period1=${from}&period2=${now}`
-    const data = await fetchJson<TimeseriesResponse>(url)
-    const results = data.timeseries?.result ?? []
+    const data = await fetchJson(url, timeseriesSchema)
+    const results = (data.timeseries?.result ?? []) as TimeseriesResult[]
 
     const byYear = new Map<number, Partial<StockFundamentalYear>>()
     const assign = (type: string, value: number, year: number) => {

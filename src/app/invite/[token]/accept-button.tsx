@@ -1,8 +1,11 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 
 export function AcceptButton({ token }: { token: string }) {
+  const router = useRouter()
+
   async function handleAccept() {
     const res = await fetch("/api/invitations/accept", {
       method: "POST",
@@ -10,7 +13,8 @@ export function AcceptButton({ token }: { token: string }) {
       headers: { "Content-Type": "application/json" },
     })
     if (res.ok) {
-      window.location.href = "/dashboard"
+      router.push("/dashboard")
+      router.refresh()
     } else {
       alert("Error al aceptar la invitación")
     }

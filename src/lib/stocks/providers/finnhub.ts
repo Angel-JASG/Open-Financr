@@ -1,12 +1,27 @@
+import { z } from "zod"
 import { fetchJson, num, ProviderUnavailableError, type StockDataProvider, type StockFundamentalYear, type StockProfile, type StockQuote } from "./base"
 
 // Optional provider: the user supplies a Finnhub API key in Settings. It enriches
 // quote/profile/valuation; the annual series stays manual unless Yahoo is used.
 const BASE = "https://finnhub.io/api/v1"
 
-type Quote = { c?: number; pc?: number; dp?: number }
-type Profile = { name?: string; exchange?: string; finnhubIndustry?: string; country?: string; currency?: string; weburl?: string; employeeTotal?: number }
-type Metrics = { metric?: Record<string, number> }
+const quoteSchema = z
+  .object({ c: z.number().optional(), pc: z.number().optional(), dp: z.number().optional() })
+  .passthrough()
+
+const profileSchema = z
+  .object({
+    name: z.string().optional(),
+    exchange: z.string().optional(),
+    finnhubIndustry: z.string().optional(),
+    country: z.string().optional(),
+    currency: z.string().optional(),
+    weburl: z.string().optional(),
+    employeeTotal: z.number().optional(),
+  })
+  .passthrough()
+
+const metricsSchema = z.object({ metric: z.record(z.string(), z.number()).optional() })
 
 export class FinnhubProvider implements StockDataProvider {
   name = "finnhub"
@@ -20,17 +35,20 @@ export class FinnhubProvider implements StockDataProvider {
   }
 
   async quote(symbol: string): Promise<StockQuote> {
-    const data = await fetchJson<Quote>(this.url("/quote", symbol))
+    const data = await fetchJson(this.url("/quote", symbol), quoteSchema)
     if (!data.c) throw new Error(`Sin cotización para ${symbol}`)
     return { symbol: symbol.toUpperCase(), price: num(data.c), currency: "USD", changePct: num(data.dp) }
   }
 
   async profile(symbol: string): Promise<StockProfile> {
     const [p, m] = await Promise.all([
-      fetchJson<Profile>(this.url("/stock/profile2", symbol)),
-      fetchJson<Metrics>(`${BASE}/stock/metric?symbol=${encodeURIComponent(symbol.toUpperCase())}&metric=all&token=${encodeURIComponent(this.apiKey!)}`).catch(() => ({ metric: {} as Record<string, number> })),
+      fetchJson(this.url("/stock/profile2", symbol), profileSchema),
+      fetchJson(
+        `${BASE}/stock/metric?symbol=${encodeURIComponent(symbol.toUpperCase())}&metric=all&token=${encodeURIComponent(this.apiKey!)}`,
+        metricsSchema,
+      ).catch(() => ({ metric: {} as Record<string, number> })),
     ])
-    const metric = (m as Metrics).metric ?? {}
+    const metric = m.metric ?? {}
     return {
       symbol: symbol.toUpperCase(),
       name: p.name || symbol.toUpperCase(),

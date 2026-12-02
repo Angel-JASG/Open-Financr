@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
-import { Wallet, CreditCard, Building2, Landmark, type LucideIcon } from "lucide-react"
+import { Wallet, CreditCard, Building2, Landmark, AlertTriangle, type LucideIcon } from "lucide-react"
 import { CreateAccountDialog } from "@/components/accounts/create-account-dialog"
 import { PageHeader, EmptyState, Metric } from "@/components/finance/primitives"
 import { CurrencyDisplay } from "@/components/finance/currency-display"
-import { getRates, convert } from "@/lib/fx"
+import { getRates, convert, missingRateCurrencies } from "@/lib/fx"
 import { getT } from "@/lib/i18n-server"
 import type { MessageKey } from "@/lib/i18n"
 
@@ -28,6 +28,7 @@ export default async function AccountsPage() {
   ])
   const cur = user.activeOrg.currency
   const totalBalance = accounts.reduce((sum, a) => sum + convert(Number(a.balance), a.currency, cur, rates), 0)
+  const missingCurrencies = missingRateCurrencies(rates, accounts.map((a) => a.currency)).filter((c) => c !== cur)
   const t = await getT()
 
   return (
@@ -44,6 +45,13 @@ export default async function AccountsPage() {
           value={<CurrencyDisplay value={totalBalance} currency={cur} />}
         />
       </section>
+
+      {missingCurrencies.length > 0 && (
+        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          <p className="text-sm text-muted">{t("fx.missing", { currencies: missingCurrencies.join(", ") })}</p>
+        </div>
+      )}
 
       {accounts.length === 0 ? (
         <div className="rounded-lg border border-line bg-surface shadow-card">

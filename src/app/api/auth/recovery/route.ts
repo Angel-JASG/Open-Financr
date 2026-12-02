@@ -6,7 +6,7 @@ import { recoverySchema } from "@/lib/schemas"
 import { rateLimit, clientIp } from "@/lib/rate-limit"
 
 export async function POST(req: Request) {
-  const limit = rateLimit(`recovery:${clientIp(req)}`, 5, 60 * 60 * 1000)
+  const limit = await rateLimit(`recovery:${clientIp(req)}`, 5, 60 * 60 * 1000)
   if (!limit.ok) {
     return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } })
   }

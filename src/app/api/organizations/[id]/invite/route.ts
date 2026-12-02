@@ -8,7 +8,7 @@ import { rateLimit } from "@/lib/rate-limit"
 export const POST = withOrg(async ({ orgId }, req, params) => {
   if (params.id !== orgId) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
-  const limit = rateLimit(`invite:${orgId}`, 20, 60 * 60 * 1000)
+  const limit = await rateLimit(`invite:${orgId}`, 20, 60 * 60 * 1000)
   if (!limit.ok) {
     return NextResponse.json(
       { error: "Demasiadas invitaciones. Intenta más tarde." },

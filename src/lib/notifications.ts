@@ -1,16 +1,19 @@
 import { prisma } from "./prisma"
+import { getT } from "./i18n-server"
 
 export async function generateNotifications(userId: string, orgId: string) {
   const now = new Date()
+  const t = await getT()
 
   // 1. Overdue events
   const overdueEvents = await prisma.event.findMany({
     where: { organizationId: orgId, status: "pending", date: { lt: now } },
   })
   for (const event of overdueEvents) {
-    await ensureNotification(userId, "overdue_event", event.id, {
-      title: "Pago vencido",
-      message: `${event.title} — ${event.amount ? `$${event.amount}` : "monto no definido"}`,
+    const amount = event.amount ? Number(event.amount).toFixed(2) : t("notif.overdue.noAmount")
+    await ensureNotification(userId, {
+      title: t("notif.overdue.title"),
+      message: t("notif.overdue.message", { title: event.title, amount }),
       link: "/dashboard/calendar",
       type: "warning",
     })
@@ -23,9 +26,9 @@ export async function generateNotifications(userId: string, orgId: string) {
   for (const goal of goals) {
     const progress = Number(goal.targetAmount) > 0 ? (Number(goal.currentAmount) / Number(goal.targetAmount)) * 100 : 0
     if (progress < 100) {
-      await ensureNotification(userId, "goal_deadline", goal.id, {
-        title: "Meta próxima a vencer",
-        message: `${goal.name} — ${progress.toFixed(0)}% completado`,
+      await ensureNotification(userId, {
+        title: t("notif.goal.title"),
+        message: t("notif.goal.message", { name: goal.name, progress: progress.toFixed(0) }),
         link: "/dashboard/goals",
         type: "warning",
       })
@@ -35,7 +38,7 @@ export async function generateNotifications(userId: string, orgId: string) {
   // 3. Low emergency fund (check monthly)
   const lastMonth = new Date(now.getTime() - 30 * 86400000)
   const existingEmergency = await prisma.notification.findFirst({
-    where: { userId, title: "Fondo de emergencia bajo", createdAt: { gt: lastMonth } },
+    where: { userId, link: "/dashboard/accounts", createdAt: { gt: lastMonth } },
   })
   if (!existingEmergency) {
     const org = await prisma.organization.findUnique({ where: { id: orgId } })
@@ -51,8 +54,8 @@ export async function generateNotifications(userId: string, orgId: string) {
         await prisma.notification.create({
           data: {
             userId,
-            title: "Fondo de emergencia bajo",
-            message: `Tienes ${months.toFixed(1)} meses cubiertos. Meta: ${org.emergencyFundMonths}`,
+            title: t("notif.emergency.title"),
+            message: t("notif.emergency.message", { months: months.toFixed(1), target: org.emergencyFundMonths }),
             link: "/dashboard/accounts",
             type: "warning",
           },
@@ -64,16 +67,12 @@ export async function generateNotifications(userId: string, orgId: string) {
 
 async function ensureNotification(
   userId: string,
-  type: string,
-  entityId: string,
-  data: { title: string; message: string; link: string; type: string }
+  data: { title: string; message: string; link: string; type: string },
 ) {
   const existing = await prisma.notification.findFirst({
     where: { userId, title: data.title, message: data.message, read: false },
   })
   if (!existing) {
-    await prisma.notification.create({
-      data: { userId, ...data },
-    })
+    await prisma.notification.create({ data: { userId, ...data } })
   }
 }

@@ -18,14 +18,16 @@ export default async function TransactionsPage() {
   const orgId = user.activeOrgId
 
   const [transactions, accounts, categories] = await Promise.all([
-    prisma.transaction.findMany({ where: { organizationId: orgId }, include: { category: true, account: true, project: true, transferAccount: { select: { id: true, name: true } } }, orderBy: { date: "desc" } }),
+    prisma.transaction.findMany({ where: { organizationId: orgId }, include: { category: true, account: true, project: true, transferAccount: { select: { id: true, name: true } } }, orderBy: [{ date: "desc" }, { id: "desc" }], take: 101 }),
     prisma.account.findMany({ where: { organizationId: orgId } }),
     prisma.category.findMany({ where: { organizationId: orgId } }),
   ])
 
   const plainAccounts = accounts.map((a) => ({ id: a.id, name: a.name, type: a.type }))
   const plainCategories = categories.map((c) => ({ id: c.id, name: c.name, type: c.type }))
-  const plainTransactions = transactions.map((t) => ({
+  const hasMore = transactions.length > 100
+  const page = hasMore ? transactions.slice(0, 100) : transactions
+  const plainTransactions = page.map((t) => ({
     id: t.id, type: t.type, amount: Number(t.amount), description: t.description,
     date: t.date.toISOString(), accountId: t.accountId, categoryId: t.categoryId,
     projectId: t.projectId, tags: t.tags,
@@ -34,6 +36,7 @@ export default async function TransactionsPage() {
     transferAccount: t.transferAccount ? { id: t.transferAccount.id, name: t.transferAccount.name } : null,
     project: t.project ? { id: t.project.id, name: t.project.name } : null,
   }))
+  const nextCursor = hasMore ? page[page.length - 1].id : null
 
   const t = await getT()
 
@@ -52,7 +55,7 @@ export default async function TransactionsPage() {
           </>
         }
       />
-      <TransactionTable transactions={plainTransactions} currency={user.activeOrg.currency} />
+      <TransactionTable transactions={plainTransactions} currency={user.activeOrg.currency} nextCursor={nextCursor} />
     </div>
   )
 }

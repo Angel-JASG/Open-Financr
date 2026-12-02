@@ -1,5 +1,9 @@
 // ponytail: rates from the free open.er-api (USD base), cached 1h by Next's
-// fetch cache. Unknown currencies fall back to 1:1 so totals never break.
+// fetch cache. Unknown currencies are reported instead of silently converted
+// 1:1, so callers can warn the user.
+
+export type Conversion = { value: number; missingRate: boolean }
+
 export async function getRates(): Promise<Record<string, number>> {
   try {
     const res = await fetch("https://open.er-api.com/v6/latest/USD", {
@@ -14,11 +18,31 @@ export async function getRates(): Promise<Record<string, number>> {
   }
 }
 
-/** Convert an amount between currencies using USD-based rates. */
-export function convert(amount: number, from: string, to: string, rates: Record<string, number>): number {
-  if (!amount || from === to) return amount
+/** Convert an amount and report whether a rate was missing. */
+export function convertDetailed(
+  amount: number,
+  from: string,
+  to: string,
+  rates: Record<string, number>,
+): Conversion {
+  if (!amount || from === to) return { value: amount, missingRate: false }
+
   const rFrom = rates[from]
   const rTo = rates[to]
-  if (!rFrom || !rTo) return amount
-  return (amount / rFrom) * rTo
+  if (!rFrom || !rTo) return { value: amount, missingRate: true }
+
+  return { value: (amount / rFrom) * rTo, missingRate: false }
+}
+
+/** Convert an amount between currencies using USD-based rates. */
+export function convert(amount: number, from: string, to: string, rates: Record<string, number>): number {
+  return convertDetailed(amount, from, to, rates).value
+}
+
+/** Currencies in the list that have no rate (excluding the base currency). */
+export function missingRateCurrencies(
+  rates: Record<string, number>,
+  currencies: (string | null | undefined)[],
+): string[] {
+  return [...new Set(currencies.filter((c): c is string => !!c))].filter((c) => !rates[c])
 }

@@ -4,14 +4,14 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatCurrency } from "@/lib/utils"
-import { FileText, TrendingUp, TrendingDown, Download, Wallet } from "lucide-react"
+import { FileText, TrendingUp, TrendingDown, Download, Wallet, AlertTriangle } from "lucide-react"
 import { toast } from "sonner"
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 import { IncomeReportTab } from "@/components/reports/income-report"
 import { PageHeader, Metric, SectionHeader, EmptyState } from "@/components/finance/primitives"
 import { CurrencyDisplay } from "@/components/finance/currency-display"
-import { convert } from "@/lib/fx"
+import { convert, missingRateCurrencies } from "@/lib/fx"
 import { useT, useLocale } from "@/components/i18n-provider"
 
 type ReportAccount = { id: string; name: string; type: string; balance: number | string; currency: string }
@@ -41,6 +41,10 @@ export default function ReportsPage() {
   const locale = useLocale()
   const [data, setData] = useState<ReportData>({ income: 0, expense: 0, base: "MXN", rates: {}, accounts: [], categories: [], transactions: [] })
   const net = data.income - data.expense
+  const missingCurrencies = missingRateCurrencies(data.rates, [
+    ...data.accounts.map((a) => a.currency),
+    ...data.transactions.map((x) => x.account?.currency),
+  ]).filter((c) => c !== data.base)
 
   useEffect(() => {
     async function load() {
@@ -133,6 +137,13 @@ export default function ReportsPage() {
           </>
         }
       />
+
+      {missingCurrencies.length > 0 && (
+        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          <p className="text-sm text-muted">{t("fx.missing", { currencies: missingCurrencies.join(", ") })}</p>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-3">
         <section aria-label={t("reports.periodBalance")} className="rounded-lg border border-line bg-surface p-4 shadow-card">

@@ -15,5 +15,7 @@ export async function resetDb() {
     )
   }
 
-  await prisma.$executeRawUnsafe(`TRUNCATE "User", "Organization" RESTART IDENTITY CASCADE`)
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE "User", "Organization", "SecurityCounter" RESTART IDENTITY CASCADE`,
+  )
 }

@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   const user = await currentUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const limit = rateLimit(`2fa:${user.id}`, 10, 10 * 60 * 1000)
+  const limit = await rateLimit(`2fa:${user.id}`, 10, 10 * 60 * 1000)
   if (!limit.ok) {
     return NextResponse.json({ error: "Demasiados intentos. Intenta más tarde." }, { status: 429, headers: { "Retry-After": String(limit.retryAfter) } })
   }
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Código requerido" }, { status: 400 })
     }
     const secret = decrypt(user.twoFactorSecret)
-    if (!verifyTOTP(secret, code) || isTOTPReplay(user.id, code)) {
+    if (!verifyTOTP(secret, code) || (await isTOTPReplay(user.id, code))) {
       return NextResponse.json({ error: "Código incorrecto" }, { status: 400 })
     }
     if (action === "confirm") {

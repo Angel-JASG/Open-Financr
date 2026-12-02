@@ -28,7 +28,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!credentials?.email || !credentials?.password) return null
         const email = (credentials.email as string).trim().toLowerCase()
         // ponytail: throttle credential/2FA attempts per account; in-memory only.
-        if (!rateLimit(`login:${email}`, 10, 15 * 60 * 1000).ok) return null
+        if (!(await rateLimit(`login:${email}`, 10, 15 * 60 * 1000)).ok) return null
         const user = await prisma.user.findFirst({
           where: { email: { equals: email, mode: "insensitive" } },
         })
@@ -39,7 +39,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const code = credentials.twoFactorCode as string | undefined
           if (!code) throw new TwoFactorRequired()
           const secret = user.twoFactorSecret ? decrypt(user.twoFactorSecret) : null
-          if (!secret || !verifyTOTP(secret, code) || isTOTPReplay(user.id, code)) throw new TwoFactorInvalid()
+          if (!secret || !verifyTOTP(secret, code) || (await isTOTPReplay(user.id, code))) throw new TwoFactorInvalid()
         }
         return { id: user.id, email: user.email, name: user.name, image: user.image, tokenVersion: user.tokenVersion }
       },

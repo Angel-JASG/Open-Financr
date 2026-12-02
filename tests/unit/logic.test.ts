@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { convert } from "@/lib/fx"
+import { convert, convertDetailed, missingRateCurrencies } from "@/lib/fx"
 import { computeHealthScore } from "@/lib/finance"
-import { parseCsv, parseAmount, parseDateValue } from "@/lib/csv"
+import { parseCsv, parseAmount, parseDateValue, keepUnseenRows } from "@/lib/csv"
 import { rateLimit } from "@/lib/rate-limit"
 import { isTOTPReplay } from "@/lib/totp-guard"
 import { totpTest } from "@/lib/totp"
@@ -21,6 +21,12 @@ describe("fx.convert", () => {
 
   it("returns the amount unchanged when a rate is missing (documented fallback)", () => {
     expect(convert(50, "XYZ", "MXN", rates)).toBe(50)
+  })
+
+  it("reports missing rates instead of converting silently", () => {
+    expect(convertDetailed(10, "USD", "MXN", rates)).toEqual({ value: 200, missingRate: false })
+    expect(convertDetailed(10, "XYZ", "MXN", rates)).toEqual({ value: 10, missingRate: true })
+    expect(missingRateCurrencies(rates, ["MXN", "XYZ", "MXN", null])).toEqual(["XYZ"])
   })
 })
 
@@ -71,13 +77,25 @@ describe("csv parsing", () => {
     expect(parseDateValue("2026-12-31")?.getMonth()).toBe(11)
     expect(parseDateValue("")).toBeNull()
   })
+
+  it("dedupes against stored rows but keeps legitimate duplicates in the payload", () => {
+    const row = (date: string, amount: number, description: string | null) => ({
+      date: new Date(date),
+      amount,
+      description,
+    })
+    const existing = [row("2026-01-01", 10, "Coffee")]
+    const incoming = [row("2026-01-01", 10, "Coffee"), row("2026-01-01", 10, "Coffee")]
+    expect(keepUnseenRows(incoming, existing)).toHaveLength(1)
+    expect(keepUnseenRows([row("2026-01-02", 5, "Tea")], existing)).toHaveLength(1)
+  })
 })
 
 describe("rate limiting", () => {
-  it("allows up to the limit and then blocks", () => {
+  it("allows up to the limit and then blocks", async () => {
     const key = `test:${Math.random()}`
-    for (let i = 0; i < 3; i++) expect(rateLimit(key, 3, 60_000).ok).toBe(true)
-    expect(rateLimit(key, 3, 60_000).ok).toBe(false)
+    for (let i = 0; i < 3; i++) expect((await rateLimit(key, 3, 60_000)).ok).toBe(true)
+    expect((await rateLimit(key, 3, 60_000)).ok).toBe(false)
   })
 })
 
@@ -86,10 +104,10 @@ describe("TOTP", () => {
     expect(() => totpTest()).not.toThrow()
   })
 
-  it("rejects the same code twice inside the window", () => {
+  it("rejects the same code twice inside the window", async () => {
     const user = `user:${Math.random()}`
-    expect(isTOTPReplay(user, "123456")).toBe(false)
-    expect(isTOTPReplay(user, "123456")).toBe(true)
-    expect(isTOTPReplay(user, "654321")).toBe(false)
+    expect(await isTOTPReplay(user, "123456")).toBe(false)
+    expect(await isTOTPReplay(user, "123456")).toBe(true)
+    expect(await isTOTPReplay(user, "654321")).toBe(false)
   })
 })

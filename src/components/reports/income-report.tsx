@@ -7,8 +7,9 @@ import { Metric, SectionHeader } from "@/components/finance/primitives"
 import { CurrencyDisplay } from "@/components/finance/currency-display"
 import { ChartCard, C, chartTooltipStyle, chartGridProps, chartAxisProps } from "@/components/finance/chart-theme"
 import { CartesianGrid } from "recharts"
-import { convert } from "@/lib/fx"
+import { convert, missingRateCurrencies } from "@/lib/fx"
 import { useT, useLocale } from "@/components/i18n-provider"
+import { AlertTriangle } from "lucide-react"
 
 type IncomeTx = {
   id: string
@@ -44,6 +45,7 @@ export function IncomeReportTab() {
   }, [])
 
   const toBase = (amount: number, from: string) => convert(amount, from, base, rates)
+  const missingCurrencies = missingRateCurrencies(rates, tx.map((x) => x.account?.currency)).filter((c) => c !== base)
   const incomeTx = tx.filter((x) => x.type === "income")
   const totalIncome = incomeTx.reduce((s, x) => s + toBase(Number(x.amount), x.account?.currency ?? base), 0)
 
@@ -79,6 +81,13 @@ export function IncomeReportTab() {
 
   return (
     <div className="space-y-6">
+      {missingCurrencies.length > 0 && (
+        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          <p className="text-sm text-muted">{t("fx.missing", { currencies: missingCurrencies.join(", ") })}</p>
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-3">
         <section aria-label={t("ir.totalIncome")} className="rounded-lg border border-line bg-surface p-4 shadow-card">
           <Metric label={t("ir.totalIncome")} value={<CurrencyDisplay value={totalIncome} currency={base} tone="income" />} />

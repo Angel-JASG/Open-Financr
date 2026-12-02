@@ -5,12 +5,35 @@ import { prisma } from "@/lib/prisma"
 import { recomputeAccountBalance } from "@/lib/accounts"
 import { matchCategoryRule } from "@/lib/category-rules"
 
-export const GET = withOrg(async ({ orgId }) => {
-  return NextResponse.json(await prisma.transaction.findMany({
+export const GET = withOrg(async ({ orgId }, req) => {
+  const url = new URL(req.url)
+  const limitParam = url.searchParams.get("limit")
+  const cursor = url.searchParams.get("cursor") ?? undefined
+
+  const query = {
     where: { organizationId: orgId },
     include: { category: true, account: true, project: true, transferAccount: { select: { id: true, name: true } } },
-    orderBy: { date: "desc" },
-  }))
+    orderBy: [{ date: "desc" as const }, { id: "desc" as const }],
+  }
+
+  // No limit → legacy full list (reports and analytics need every row).
+  if (!limitParam) {
+    return NextResponse.json(await prisma.transaction.findMany(query))
+  }
+
+  const limit = Math.min(Math.max(Number(limitParam) || 100, 1), 500)
+  const rows = await prisma.transaction.findMany({
+    ...query,
+    take: limit + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  })
+  const hasMore = rows.length > limit
+  const items = hasMore ? rows.slice(0, limit) : rows
+
+  return NextResponse.json({
+    items,
+    nextCursor: hasMore ? items[items.length - 1].id : null,
+  })
 })
 
 export const POST = withOrg(async ({ orgId }, req) => {

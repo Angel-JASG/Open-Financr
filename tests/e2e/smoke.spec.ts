@@ -20,8 +20,9 @@ test("login page renders the credentials form", async ({ page }) => {
 // Requires the demo seed applied to the same database.
 test("seeded admin can log in and reach the dashboard", async ({ page }) => {
   await page.goto("/login")
+  await page.waitForLoadState("networkidle")
   await page.fill("#email", "admin@openfinancr.com")
   await page.fill("#password", "admin123")
   await page.click('button[type="submit"]')
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 })
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 })
 })

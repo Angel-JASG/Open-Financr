@@ -29,18 +29,46 @@ type Transaction = {
   project: { id: string; name: string } | null
 }
 
+/** Shape returned by GET /api/transactions?limit=... (Decimal and Date as JSON). */
+type ApiTransaction = Omit<Transaction, "amount" | "date"> & { amount: string | number; date: string }
+
 export function TransactionTable({
   transactions: initial,
   currency,
+  nextCursor,
 }: {
   transactions: Transaction[]
   currency: string
+  nextCursor: string | null
 }) {
   const t = useT()
-  const [transactions] = useState(initial)
+  const [transactions, setTransactions] = useState(initial)
+  const [cursor, setCursor] = useState(nextCursor)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
   const [sort, setSort] = useState<"date" | "amount">("date")
+
+  async function loadMore() {
+    if (!cursor || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const res = await fetch(`/api/transactions?limit=100&cursor=${encodeURIComponent(cursor)}`)
+      if (!res.ok) return
+      const data = (await res.json()) as { items: ApiTransaction[]; nextCursor: string | null }
+      setTransactions((previous) => [
+        ...previous,
+        ...data.items.map((tx) => ({
+          ...tx,
+          amount: Number(tx.amount),
+          date: new Date(tx.date).toISOString(),
+        })),
+      ])
+      setCursor(data.nextCursor)
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   const filtered = transactions
     .filter((t) => {
@@ -173,6 +201,13 @@ export function TransactionTable({
         <p className="tnum text-xs text-muted" role="status">
           {filtered.length !== 1 ? t("tx.countMany", { n: filtered.length }) : t("tx.countOne", { n: filtered.length })}
         </p>
+      )}
+      {cursor && (
+        <div className="flex justify-center pt-1">
+          <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? t("tx.loadingMore") : t("tx.loadMore")}
+          </Button>
+        </div>
       )}
     </div>
   )

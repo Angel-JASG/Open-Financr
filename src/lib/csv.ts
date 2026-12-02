@@ -55,3 +55,33 @@ export function parseDateValue(raw: string): Date | null {
   const d = new Date(s)
   return Number.isNaN(d.getTime()) ? null : d
 }
+
+export type DedupeRow = { date: Date; amount: number; description: string | null }
+
+export function transactionKey(date: Date, amount: number, description: string | null): string {
+  return `${date.toISOString().slice(0, 10)}|${amount.toFixed(2)}|${description ?? ""}`
+}
+
+/**
+ * Keep incoming rows that are not already in the database.
+ *
+ * Each existing row can absorb at most one incoming row, so two legitimate
+ * identical transactions in the same import are both kept while rows already
+ * stored are skipped.
+ */
+export function keepUnseenRows<T extends DedupeRow>(rows: T[], existing: DedupeRow[]): T[] {
+  const available = new Map<string, number>()
+  for (const row of existing) {
+    const key = transactionKey(row.date, Number(row.amount), row.description)
+    available.set(key, (available.get(key) ?? 0) + 1)
+  }
+
+  const kept: T[] = []
+  for (const row of rows) {
+    const key = transactionKey(row.date, Number(row.amount), row.description)
+    const remaining = available.get(key) ?? 0
+    if (remaining > 0) available.set(key, remaining - 1)
+    else kept.push(row)
+  }
+  return kept
+}

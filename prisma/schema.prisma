@@ -24,6 +24,7 @@ model User {
   sessions       Session[]
   recoveryCode   RecoveryCode?
   notifications  Notification[]
+  totpUsage      TOTPUsage[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 }
@@ -528,4 +529,26 @@ model Notification {
   createdAt DateTime @default(now())
 
   @@index([userId, read])
+}
+
+/// Fixed-window counters for rate limiting. Used when SECURITY_STORE=postgres
+/// (the default in production) so limits are shared across instances.
+model SecurityCounter {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+/// Recently accepted TOTP codes, to reject replays across instances.
+model TOTPUsage {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code   String
+  usedAt DateTime @default(now())
+
+  @@unique([userId, code])
+  @@index([usedAt])
 }

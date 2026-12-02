@@ -4,6 +4,7 @@ import { importSchema } from "@/lib/schemas"
 import { prisma } from "@/lib/prisma"
 import { recomputeAccountBalance } from "@/lib/accounts"
 import { firstMatchingRule } from "@/lib/category-rules"
+import { keepUnseenRows } from "@/lib/csv"
 
 export const POST = withOrg(async ({ orgId }, req) => {
   const { accountId, rows, defaultType = "auto" } = await parseBody(req, importSchema)
@@ -22,21 +23,26 @@ export const POST = withOrg(async ({ orgId }, req) => {
     categoryId: firstMatchingRule(rules, r.description) ?? null,
   }))
 
-  // Dedupe against existing transactions in the same date range (and within the payload).
-  const times = normalized.map((r) => r.date.getTime())
+  // Dedupe against stored transactions, allowing legitimate duplicates in the payload.
+  if (normalized.length === 0) return NextResponse.json({ imported: 0, skipped: 0 })
+
+  let minTime = normalized[0].date.getTime()
+  let maxTime = minTime
+  for (const row of normalized) {
+    const time = row.date.getTime()
+    if (time < minTime) minTime = time
+    if (time > maxTime) maxTime = time
+  }
+
   const existing = await prisma.transaction.findMany({
-    where: { accountId, date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) } },
+    where: { accountId, date: { gte: new Date(minTime), lte: new Date(maxTime) } },
     select: { date: true, amount: true, description: true },
   })
-  const key = (d: Date, a: number, desc: string | null) => `${d.toISOString().slice(0, 10)}|${a.toFixed(2)}|${desc ?? ""}`
-  const seen = new Set(existing.map((e) => key(e.date, Number(e.amount), e.description)))
 
-  const toCreate = normalized.filter((r) => {
-    const k = key(r.date, r.amount, r.description)
-    if (seen.has(k)) return false
-    seen.add(k)
-    return true
-  })
+  const toCreate = keepUnseenRows(
+    normalized,
+    existing.map((e) => ({ date: e.date, amount: Number(e.amount), description: e.description })),
+  )
 
   if (toCreate.length > 0) {
     await prisma.transaction.createMany({

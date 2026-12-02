@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react"
 import {
   LayoutDashboard, ArrowLeftRight, Landmark, CalendarDays, Target, Goal,
   FolderKanban, Receipt, BarChart3, ShieldCheck, Bitcoin, Building2,
-  Columns3, StickyNote, FlaskConical, Sparkles, Tags, Settings,
+  Columns3, StickyNote, FlaskConical, Tags, Settings,
   LineChart, Briefcase,
   Plus, ArrowRightLeft, SunMoon, LogOut, Search, Check,
 } from "lucide-react"
@@ -41,7 +41,6 @@ const pages: PageDef[] = [
   { labelKey: "nav.kanban", hintKey: "cp.hint.kanban", href: "/dashboard/kanban", icon: Columns3 },
   { labelKey: "nav.notes", hintKey: "cp.hint.notes", href: "/dashboard/notes", icon: StickyNote },
   { labelKey: "nav.simulator", hintKey: "cp.hint.simulator", href: "/dashboard/simulator", icon: FlaskConical },
-  { labelKey: "nav.ai", hintKey: "cp.hint.ai", href: "/dashboard/ai-prompt", icon: Sparkles },
   { labelKey: "nav.categories", hintKey: "cp.hint.categories", href: "/dashboard/categories", icon: Tags },
   { labelKey: "nav.settings", hintKey: "cp.hint.settings", href: "/dashboard/settings", icon: Settings },
 ]

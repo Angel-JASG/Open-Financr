@@ -1,3 +1,5 @@
+import { z } from "zod"
+
 // ponytail: pluggable stock data source, mirrors src/lib/bank/providers/base.ts.
 // Every method is best-effort: callers keep manual data when a provider fails.
 
@@ -48,14 +50,24 @@ export interface StockDataProvider {
 
 export class ProviderUnavailableError extends Error {}
 
-export async function fetchJson<T>(url: string, headers?: Record<string, string>): Promise<T> {
+export async function fetchJson<S extends z.ZodTypeAny>(
+  url: string,
+  schema: S,
+  headers?: Record<string, string>,
+): Promise<z.infer<S>> {
   const res = await fetch(url, {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; OpenFinancr/0.1)", ...headers },
     signal: AbortSignal.timeout(9000),
     next: { revalidate: 300 },
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return (await res.json()) as T
+
+  const json: unknown = await res.json()
+  const parsed = schema.safeParse(json)
+  if (!parsed.success) {
+    throw new ProviderUnavailableError(`Unexpected response from ${new URL(url).host}`)
+  }
+  return parsed.data
 }
 
 export const num = (v: unknown): number => {
