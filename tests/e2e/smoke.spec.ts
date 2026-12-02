@@ -16,3 +16,12 @@ test("login page renders the credentials form", async ({ page }) => {
   await expect(page.locator("#email")).toBeVisible()
   await expect(page.locator("#password")).toBeVisible()
 })
+
+// Requires the demo seed applied to the same database.
+test("seeded admin can log in and reach the dashboard", async ({ page }) => {
+  await page.goto("/login")
+  await page.fill("#email", "admin@openfinancr.com")
+  await page.fill("#password", "admin123")
+  await page.click('button[type="submit"]')
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 })
+})
