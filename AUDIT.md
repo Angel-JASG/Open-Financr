@@ -266,7 +266,18 @@ La instalación con Docker **no se ejecutó** en esta auditoría; la Fase 5 la v
 | SEC-02 secretos en Compose | ✅ corregido | `docker compose config` sin `.env` falla con mensaje explícito |
 | SEC-03 demo por defecto | ✅ corregido | `.env.example` y README en `false` |
 | SEC-04 seed destructivo | ✅ corregido | guard por `NODE_ENV` + `SEED_RESET`; nombre personal eliminado |
-| QUAL-01 lint en rojo | ⏳ pendiente | registrado; se corrige en Fase 4 |
+| SEC-05 invalidación de sesiones | ✅ corregido | `typecheck` + `build`; **migración no aplicada** (ver bloqueo) |
+| SEC-06 normalización de emails | ✅ corregido | self-check del schema; login con `mode: insensitive` |
+| SEC-07 X-Forwarded-For | ✅ corregido | revisión de código; sin test de integración |
+| SEC-09 invitaciones | ✅ corregido | `typecheck`; test de integración pendiente |
+| SEC-10 replay TOTP | ✅ corregido | `typecheck`; test unitario pendiente |
+| SEC-11 Postgres expuesto | ✅ corregido | puerto comentado en Compose |
+| PRIV-01 / PRIV-04 | ✅ implementado | rutas DELETE/export + UI; test de integración pendiente |
+| FIN-01 saldos | ✅ parcial | `recomputeAccountBalance` en Decimal; agregados del dashboard siguen en float |
+| QUAL-01 lint en rojo | ⏳ pendiente | 37 errores al cierre de esta fase |
+| S12 aislamiento por organización | ⏳ bloqueado | requiere PostgreSQL (Docker no disponible) |
+
+**Bloqueo de verificación:** el daemon de Docker no está corriendo en esta máquina y no hay binarios de servidor PostgreSQL fuera de Docker. Por eso **no se ejecutaron** `prisma migrate deploy`, los tests de integración ni la instalación desde cero. La migración `20261202010000_session_token_version` está escrita y pasa `prisma generate`, pero **no se aplicó a una base real**. Es el primer comando a ejecutar cuando haya Docker.
 
 Pendiente de aprobación: push forzado del historial limpio (no se hace en este trabajo).
 

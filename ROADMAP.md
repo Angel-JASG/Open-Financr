@@ -334,7 +334,16 @@ Fase 6 (docs/legal) — puede avanzar en paralelo, pero L5/L10 dependen de Fase 
 |---|---|---|---|
 | 2026-12-02 | Fase 0: auditoría y roadmap | `b5754e6` | `git status` limpio, conteos con `grep`/`find`, licencias del lockfile |
 | 2026-12-02 | LEG-01: purga de transcripciones del historial | reescritura local | `git log --all` sin rutas; backup `pre-rewrite.bundle` |
-| 2026-12-02 | S1: secretos en producción (crypto + proxy) | pendiente | `typecheck` ✅, `self-check` ✅, `build` ✅, 4 casos de crypto ✅ |
-| 2026-12-02 | S2/S3: Compose y `.env.example` seguros | pendiente | `docker compose config` sin `.env` falla ✅ |
-| 2026-12-02 | S5: seed no destructivo | pendiente | `typecheck` ✅; guard revisado con `NODE_ENV=production` |
+| 2026-12-02 | S1: secretos en producción | `ccd9253` | `typecheck` ✅, `self-check` ✅, `build` ✅, 4 casos de crypto ✅ |
+| 2026-12-02 | S2/S3: Compose y `.env.example` | `b805d76` | `docker compose config` sin `.env` falla ✅ |
+| 2026-12-02 | S5: seed no destructivo | `e98d3ee` | `typecheck` ✅; guard revisado con `NODE_ENV=production` |
+| 2026-12-02 | S6/S7: sesiones y emails | `cf72b00` | `typecheck` ✅, `self-check` ✅, `build` ✅ |
+| 2026-12-02 | S8: X-Forwarded-For | `951526b` | `typecheck` ✅ |
+| 2026-12-02 | S9: invitaciones | `b626c1a` | `typecheck` ✅ |
+| 2026-12-02 | S11: borrado y exportación | `9f65c09` | `typecheck` ✅, `build` ✅; integración pendiente |
+| 2026-12-02 | S10: CSP/HSTS | `c90f8fe` | `build` ✅; validación en navegador pendiente |
+| 2026-12-02 | SEC-10: replay TOTP | `03e30bf` | `typecheck` ✅, `build` ✅ |
+| 2026-12-02 | FIN-01: saldos en Decimal | `9ad3d1f` | `typecheck` ✅, `build` ✅; test de invariantes pendiente |
 | 2026-12-02 | Línea base | — | `lint` ❌ 37 errores; `typecheck` ✅; `self-check` ✅; `build` ✅ |
+
+**Bloqueo:** sin daemon de Docker ni servidor PostgreSQL local no se pueden ejecutar `prisma migrate deploy`, los tests de integración ni la instalación desde cero. Todo lo marcado como "integración pendiente" queda a la espera de que el operador arranque Docker.
