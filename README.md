@@ -80,10 +80,10 @@ cp .env.example .env
 # Sustituye TODOS los valores "change-me" (openssl rand -hex 32)
 
 docker compose up -d
-docker compose exec app npx prisma migrate deploy
+docker compose run --rm migrate
 
 # Datos demo (opcional, solo desarrollo)
-docker compose exec -e NODE_ENV=development app npx tsx prisma/seed.ts
+docker compose run --rm seed
 # admin@openfinancr.com / admin123
 ```
 
@@ -130,6 +130,7 @@ npm run dev
 | `npm run self-check` | Checks de lógica pura sin base de datos |
 | `npm test` | Vitest: unitarios + integración (requiere `DATABASE_URL`) |
 | `npm run test:e2e` | Playwright (requiere base migrada y seed para el login) |
+| `npm run audit` | `npm audit --omit=dev` (dependencias de producción) |
 | `npm run build` | Build de producción |
 
 Los tests de integración truncan la base de datos entre casos y se niegan a
@@ -138,13 +139,15 @@ correr contra un host no local salvo que definas `ALLOW_REMOTE_TEST_DB=true`.
 ## Limitaciones conocidas
 
 - Beta: la API y el esquema pueden cambiar sin migración automática.
-- El rate limiting y el anti-replay de TOTP son en memoria; con varias
-  instancias necesitas un store compartido.
-- Si falta una tasa de cambio, el importe se suma sin convertir (1:1).
+- El rate limiting y el anti-replay de TOTP usan PostgreSQL en producción
+  (`SECURITY_STORE=postgres`); `memory` es solo para una instancia.
+- Si falta una tasa de cambio, el importe se suma sin convertir (1:1) y la app
+  muestra un aviso; los totales pueden ser inexactos.
 - Yahoo Finance no tiene API pública y sus términos prohíben el acceso
   automatizado: es opt-in y puede dejar de funcionar sin aviso.
 - Las conexiones bancarias reales (Plaid/Belvo) no están completas.
-- La imagen Docker pesa ~1.6 GB porque incluye el CLI de Prisma y el seed.
+- La imagen de runtime pesa ~1.42 GB; las migraciones y el seed usan una imagen
+  de herramientas aparte (`docker compose run --rm migrate|seed`).
 - La interfaz solo cubre español e inglés.
 
 ## Proveedores externos

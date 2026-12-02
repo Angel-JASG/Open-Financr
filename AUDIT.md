@@ -273,29 +273,39 @@ La instalación con Docker **no se ejecutó** en esta auditoría; la Fase 5 la v
 | SEC-09 invitaciones | ✅ | vinculadas al email; rate limit en creación |
 | SEC-10 replay TOTP | ✅ | test unitario: segundo uso rechazado |
 | SEC-11 Postgres expuesto | ✅ | puerto comentado en Compose |
-| SEC-12 rate limit en memoria | ⚠️ documentado | limitación conocida en `SECURITY.md` |
-| SEC-13 escaneo de dependencias | ⏳ | fuera de alcance: no se añade CI/CD |
-| SEC-15 validación de providers | ⚠️ parcial | tipados; sin validación runtime de respuestas |
-| SEC-16 next-auth beta | ⚠️ riesgo conocido | versión fijada; seguimiento manual |
+| SEC-12 rate limit en memoria | ✅ | `SECURITY_STORE=postgres` en producción; test de integración del contador compartido |
+| SEC-13 escaneo de dependencias | ✅ | `npm run audit` local; sin CI por decisión del proyecto |
+| SEC-15 validación de providers | ✅ | respuestas de Plaid, Belvo, Yahoo y Finnhub validadas con zod |
+| SEC-16 next-auth beta | ⚠️ | actualizado a 5.0.0-beta.32; sigue siendo beta |
 | PRIV-01 / PRIV-04 borrado y exportación | ✅ | test de integración de borrado; exportación JSON |
 | PRIV-02 correos en metadatos de Git | ⏳ decisión | no se reescriben sin aprobación explícita |
 | FIN-01 saldos | ✅ | test de integración: céntimos exactos (100 × 0.10 = −10) |
 | FIN-01 agregados del dashboard | ⚠️ | siguen en coma flotante; documentado |
-| FIN-03 / FIN-04 / FIN-05 | ⏳ | dedupe CSV, sync bancario y paginación quedan para 0.2.0 |
+| FIN-02 tasas ausentes | ✅ | `convertDetailed` + aviso visible en dashboard, cuentas, reportes e ingresos |
+| FIN-03 dedupe CSV | ✅ | test unitario: conserva duplicados legítimos y omite los ya guardados |
+| FIN-04 sync bancario | ✅ | escritura por lotes, dedupe por id externo, moneda del proveedor |
+| FIN-05 paginación | ✅ | cursor en la API + "Cargar más" en la tabla |
 | QUAL-01 lint | ✅ | `npm run lint` → 0 errores, 0 warnings |
-| TEST-01 / TEST-02 | ✅ | 22 tests Vitest (unitarios + integración) y 4 E2E |
+| TEST-01 / TEST-02 | ✅ | 26 tests Vitest (unitarios + integración) y 4 E2E |
 | LEG-02 / LEG-03 facturación y asesoría | ✅ | comprobantes no fiscales + descargos visibles |
 | LEG-04 Yahoo | ✅ | proveedor manual por defecto; Yahoo opt-in con aviso |
 | LEG-05 avisos de terceros | ✅ | LGPL, MPL, CC-BY y OFL documentados |
 | LEG-06 DCO | ✅ | contribuciones bajo AGPL + `git commit -s` |
-| UX-01 / UX-02 | ⏳ | notificaciones sin traducir y página IA "próximamente" |
+| UX-01 notificaciones | ✅ | claves i18n es/en |
+| UX-02 página IA | ✅ | página y navegación retiradas |
 | UX-04 capturas | ✅ | 4 capturas reales generadas con el seed |
 | DIST-01..06 | ✅ | imagen construida; migraciones, seed y app ejecutados desde cero |
 | S12 aislamiento por organización | ✅ | tests de jerarquía de roles y `tokenVersion` con PostgreSQL real |
 
 **Verificación final ejecutada:** `lint` 0 · `typecheck` 0 · `self-check` ok · `build` ok ·
-22 tests Vitest · 4 E2E · 19 migraciones desde cero · `prisma migrate diff` vacío ·
+26 tests Vitest · 4 E2E · 20 migraciones desde cero · `prisma migrate diff` vacío ·
 imagen Docker construida, migrada, sembrada y servida (200 / 307 a `/login`).
+Versiones: Next 16.4.6, NextAuth 5.0.0-beta.32, Prisma 7.10.1, Zod 4.6.7.
+
+**Riesgo de dependencias:** `npm audit --omit=dev` deja 3 avisos altos, todos en la
+cadena del CLI de Prisma (`effect` ReDoS vía `@prisma/config`). No hay versión
+estable con el arreglo (Prisma 8 sigue en RC) y la app no ejecuta esa ruta con
+entrada no confiable. Se revisa en cada actualización de Prisma.
 
 **Pendiente de decisión:** push forzado del historial limpio y correos personales en
 los metadatos de Git (PRIV-02). No se ejecutó ninguno de los dos.
@@ -310,9 +320,10 @@ los metadatos de Git (PRIV-02). No se ejecutó ninguno de los dos.
 | Baja | 8 |
 
 **Veredicto:** los 6 bloqueantes están cerrados y verificados. El proyecto es un
-**candidato honesto a 0.1.0 beta**: build reproducible, 19 migraciones desde cero,
-22 tests de integración/unitarios, 4 E2E, `lint` y `typecheck` limpios, e
-instalación Docker verificada de punta a punta. Quedan limitaciones documentadas
-(agregados multi-moneda en float, rate limiting en memoria, bancos experimentales,
-imagen de 1.6 GB) y dos decisiones pendientes: el push del historial limpio y los
-correos personales en los metadatos de Git.
+**candidato honesto a 0.1.0 beta**: build reproducible, 20 migraciones desde cero,
+26 tests de integración/unitarios, 4 E2E, `lint` y `typecheck` limpios, e
+instalación Docker verificada de punta a punta (compose, migración, seed y login).
+Quedan limitaciones documentadas (agregados multi-moneda en float, 3 avisos de la
+cadena del CLI de Prisma, bancos experimentales, imagen de 1.42 GB) y dos
+decisiones pendientes: el push del historial limpio y los correos personales en
+los metadatos de Git.

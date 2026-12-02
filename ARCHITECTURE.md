@@ -131,8 +131,8 @@ image also ships the Prisma CLI and `tsx` so migrations and seeding can run
 inside the container:
 
 ```bash
-docker compose exec app npx prisma migrate deploy
-docker compose exec -e NODE_ENV=development app npx tsx prisma/seed.ts
+docker compose run --rm migrate
+docker compose run --rm seed
 ```
 
 See `docs/production.md` for TLS, backups and operational notes.

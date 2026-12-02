@@ -35,7 +35,7 @@ placeholder.
 
 ```bash
 docker compose up -d
-docker compose exec app npx prisma migrate deploy
+docker compose run --rm migrate
 ```
 
 Open <http://localhost:3000> and create your account.
@@ -47,7 +47,7 @@ The seed creates two organizations, 116 transactions and a demo user. It is
 development flag explicitly:
 
 ```bash
-docker compose exec -e NODE_ENV=development app npx tsx prisma/seed.ts
+docker compose run --rm seed
 # User: admin@openfinancr.com / admin123
 ```
 
@@ -72,7 +72,7 @@ npm run dev
 git pull
 docker compose build
 docker compose up -d
-docker compose exec app npx prisma migrate deploy
+docker compose run --rm migrate
 ```
 
 Back up the database before every update. See `docs/production.md`.

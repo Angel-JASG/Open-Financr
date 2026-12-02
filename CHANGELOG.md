@@ -25,6 +25,18 @@ First public beta. Not stable: the API and schema may change.
 - Manual stock provider by default; Yahoo Finance is opt-in.
 - Non-fiscal invoice wording, financial/tax disclaimers, completed third-party
   notices, install and production guides.
+- Surface missing exchange rates with a warning instead of silently summing 1:1.
+- CSV import keeps legitimate duplicate rows instead of dropping them.
+- Paginated transaction list (API cursor + "load more").
+- Bank sync writes in batches, dedupes by external id and validates provider
+  payloads with zod.
+- Notifications translated; the placeholder AI page and its navigation removed.
+- Rate limiting and TOTP replay protection use PostgreSQL in production, so they
+  are shared across instances.
+- Dependencies upgraded (Next 16.4.6, NextAuth 5.0.0-beta.32, Prisma 7.10.1,
+  Zod 4.6.7); `npm run audit` added for local dependency scanning.
+- Docker runtime ships production-only dependencies; migrations and seeding run
+  from the tooling image (`docker compose run --rm seed`).
 
 ## [Unreleased]
 

@@ -47,9 +47,10 @@ backups, TLS and environment secrets. The application provides:
 
 ## Known limitations
 
-- **Rate limiting is in memory** (`src/lib/rate-limit.ts`). Multi-instance
-  deployments should add a shared store (Redis).
-- **TOTP replay protection is in memory** and per instance.
+- **Rate limiting and TOTP replay protection** use the `SecurityCounter` and
+  `TOTPUsage` tables in production (`SECURITY_STORE=postgres`), so they work
+  across instances. `SECURITY_STORE=memory` is available for single-instance
+  development only.
 - **No email delivery.** Password recovery uses a recovery code shown once.
 - **Bank providers are experimental.** Only the mock provider is complete;
   Plaid and Belvo require your own credentials and regulatory agreements.

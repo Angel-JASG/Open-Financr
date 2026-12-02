@@ -25,7 +25,7 @@ list: `npm ls --all` and review the `license` field of each package.
 | `lucide-react` | ISC | Icons |
 | `next-auth` | ISC | Authentication |
 | `next-themes` | MIT | Theme switching |
-| `prisma`, `@prisma/client`, `@prisma/adapter-pg` | Apache-2.0 | ORM and database driver |
+| `@prisma/client`, `@prisma/adapter-pg` | Apache-2.0 | ORM client and PostgreSQL driver |
 | `qrcode` | MIT | TOTP QR codes |
 | `recharts` | MIT | Charts |
 | `sonner` | MIT | Toasts |
@@ -37,6 +37,7 @@ list: `npm ls --all` and review the `license` field of each package.
 | Component | License | Purpose |
 |---|---|---|
 | `tailwindcss`, `@tailwindcss/postcss` | MIT | Styling |
+| `prisma` | Apache-2.0 | Migration and client generation CLI (tooling image) |
 | `typescript` | Apache-2.0 | Type checking |
 | `eslint`, `eslint-config-next` | MIT | Linting |
 | `vitest` | MIT | Unit and integration tests |

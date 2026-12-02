@@ -62,7 +62,7 @@ Test the restore at least once. Keep backups off the same host.
 git pull
 docker compose build
 docker compose up -d
-docker compose exec app npx prisma migrate deploy
+docker compose run --rm migrate
 ```
 
 Always back up before migrating. Migrations are forward-only; there are no
@@ -70,8 +70,9 @@ automatic down migrations.
 
 ## 5. Operational notes
 
-- **Rate limiting is in memory.** With more than one app instance, limits are
-  per instance. Put a shared limiter (Redis) in front for multi-instance setups.
+- **Rate limiting and TOTP replay protection** use PostgreSQL in production, so
+  they are shared across instances. Set `SECURITY_STORE=memory` only for a
+  single-instance development setup.
 - **Sessions are JWTs** with a 30-day default. Password changes, 2FA changes and
   member removal invalidate existing sessions through `tokenVersion`.
 - **Healthcheck**: the compose service checks `GET /` every 15 s. It returns 200
@@ -79,9 +80,9 @@ automatic down migrations.
   if you need one.
 - **Logs**: the app logs API errors to stdout. Collect them with your container
   runtime.
-- **Image size**: the runtime image ships the full dependency tree so the Prisma
-  CLI and the seed work inside the container. It is large (~1.6 GB). Slimming it
-  is a known follow-up.
+- **Image size**: the runtime image ships production dependencies and the Prisma
+  client (~1.42 GB). Migrations and seeding run from the tooling image
+  (`docker compose run --rm migrate|seed`).
 
 ## 6. Security checklist
 

@@ -29,6 +29,7 @@ npm run lint
 npm run typecheck
 npm run self-check
 npm run build
+npm run audit
 ```
 
 If your change touches data, auth or money, also run the tests against a

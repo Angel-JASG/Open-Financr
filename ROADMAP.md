@@ -356,10 +356,11 @@ Fase 6 (docs/legal) — puede avanzar en paralelo, pero L5/L10 dependen de Fase 
 npm run lint        → 0 problemas
 npm run typecheck   → 0 errores
 npm run self-check  → ok
-npm test            → 22/22
+npm test            → 26/26
 npm run test:e2e    → 4/4 (incluye login real)
 npm run build       → ok
-prisma migrate deploy (base limpia) → 19 migraciones
+npm run audit       → 3 altos (solo cadena del CLI de Prisma)
+prisma migrate deploy (base limpia) → 20 migraciones
 prisma migrate diff → vacío (sin deriva)
 docker build → imagen construida
 docker run ... migrate deploy → ok
@@ -368,10 +369,11 @@ GET / → 200 · GET /dashboard → 307 /login · CSP sin unsafe-eval
 ```
 
 **Diferido a 0.2.0 (documentado en `AUDIT.md`):** agregados multi-moneda exactos,
-dedupe de CSV, sincronización bancaria por lotes, paginación de transacciones,
-notificaciones traducidas, retirar la página "Asistente IA", rate limiting
-compartido para multi-instancia, validación runtime de providers, escaneo de
-dependencias y reducción del tamaño de la imagen.
+los 3 avisos de la cadena del CLI de Prisma (sin versión estable con el arreglo) y
+una mayor reducción del tamaño de la imagen si hace falta.
+
+**Decisiones que requieren al operador:** push forzado del historial limpio y
+correos personales en los metadatos de Git.
 
 **Decisiones que requieren al operador:** push forzado del historial limpio y
 correos personales en los metadatos de Git.
